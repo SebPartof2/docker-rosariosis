@@ -1,0 +1,45 @@
+# Local development stack for the Next portal. Not used by Dokploy.
+#
+#   docker compose -f dev/docker-compose.yml up -d --build
+#   open http://localhost:8095  (admin/admin, teacher/teacher on a fresh install)
+#
+# Data lives in named volumes, separate from the production ../files/ folders.
+# Seed sample classes once the database is installed: see dev/README.md.
+name: rosariosis-dev
+
+services:
+
+  db:
+    image: postgres:15
+    volumes:
+      - db:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: rosario
+      POSTGRES_PASSWORD: rosariopwd
+      POSTGRES_DB: rosariosis
+    ports:
+      - "127.0.0.1:5442:5432"
+
+  web:
+    build:
+      context: ..
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8095:80"
+    volumes:
+      - html:/var/www/html
+      # Live-edit the Next API without rebuilding the image. Read-only: bin/init
+      # copies the image files over /var/www/html on start and must not write here.
+      - ../plugins/Next:/var/www/html/plugins/Next:ro
+    environment:
+      PGHOST: db
+      PGUSER: rosario
+      PGPASSWORD: rosariopwd
+      PGDATABASE: rosariosis
+      ROSARIOSIS_YEAR: 2026
+      ROSARIOSIS_TIMEZONE: America/Anchorage
+
+volumes:
+  db:
+  html:
