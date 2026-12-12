@@ -111,6 +111,8 @@ function NextTeachingCenter( $date )
 		'rotationDay' => $day && SchoolInfo( 'NUMBER_DAYS_ROTATION' ) && $qtr_id ?
 			_nextRotationDay( $default_calendar_id, $date, $qtr_id ) : null,
 		'markingPeriodId' => $qtr_id ? (int) $qtr_id : null,
+		'prevSchoolDay' => _nextSchoolDayNear( $default_calendar_id, $date, '<' ),
+		'nextSchoolDay' => _nextSchoolDayNear( $default_calendar_id, $date, '>' ),
 		'sections' => $meeting,
 		'notMeeting' => $not_meeting,
 	];
@@ -288,4 +290,73 @@ function _nextToScoreCount( $section, $date, $qtr_id )
 			WHERE gg.STUDENT_ID=ss.STUDENT_ID
 			AND gg.ASSIGNMENT_ID=ga.ASSIGNMENT_ID
 			AND gg.COURSE_PERIOD_ID=ss.COURSE_PERIOD_ID)" );
+}
+
+/**
+ * Closest school day before or after the date, in the calendar
+ *
+ * @param int    $calendar_id Calendar ID.
+ * @param string $date        ISO date.
+ * @param string $direction   '<' (before) or '>' (after).
+ *
+ * @return string|null ISO date.
+ */
+function _nextSchoolDayNear( $calendar_id, $date, $direction )
+{
+	$direction = $direction === '<' ? '<' : '>';
+
+	$day = DBGetOne( "SELECT SCHOOL_DATE
+		FROM attendance_calendar
+		WHERE SYEAR='" . UserSyear() . "'
+		AND SCHOOL_ID='" . UserSchool() . "'
+		AND CALENDAR_ID='" . (int) $calendar_id . "'
+		AND SCHOOL_DATE" . $direction . "'" . $date . "'
+		ORDER BY SCHOOL_DATE " . ( $direction === '<' ? 'DESC' : 'ASC' ) . "
+		LIMIT 1" );
+
+	return $day ? $day : null;
+}
+
+/**
+ * All the teacher's sections in the current marking period (for section pickers)
+ *
+ * @return array
+ */
+function NextSections()
+{
+	$staff_id = (int) User( 'STAFF_ID' );
+
+	$mp_ids = UserMP() ? GetAllMP( 'QTR', UserMP() ) : '';
+
+	// Wrapped: PostgreSQL does not allow output aliases inside ORDER BY expressions.
+	$sections_RET = DBGet( "SELECT * FROM (SELECT cp.COURSE_PERIOD_ID,cp.SHORT_NAME,cp.ROOM,cp.DOES_ATTENDANCE,cp.GRADE_SCALE_ID,
+		c.TITLE AS COURSE_TITLE,
+		(SELECT sp.SHORT_NAME FROM course_period_school_periods cpsp
+			JOIN school_periods sp ON sp.PERIOD_ID=cpsp.PERIOD_ID
+			WHERE cpsp.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID
+			ORDER BY sp.SORT_ORDER IS NULL,sp.SORT_ORDER LIMIT 1) AS PERIOD_SHORT_NAME,
+		(SELECT sp.SORT_ORDER FROM course_period_school_periods cpsp
+			JOIN school_periods sp ON sp.PERIOD_ID=cpsp.PERIOD_ID
+			WHERE cpsp.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID
+			ORDER BY sp.SORT_ORDER IS NULL,sp.SORT_ORDER LIMIT 1) AS PERIOD_SORT
+		FROM course_periods cp
+		JOIN courses c ON c.COURSE_ID=cp.COURSE_ID
+		WHERE cp.SYEAR='" . UserSyear() . "'
+		AND cp.SCHOOL_ID='" . UserSchool() . "'
+		AND (cp.TEACHER_ID='" . $staff_id . "' OR cp.SECONDARY_TEACHER_ID='" . $staff_id . "')" .
+		( $mp_ids ? " AND cp.MARKING_PERIOD_ID IN (" . $mp_ids . ")" : '' ) . ") s
+		ORDER BY PERIOD_SORT IS NULL,PERIOD_SORT,SHORT_NAME" );
+
+	return array_values( array_map( function( $s )
+	{
+		return [
+			'coursePeriodId' => (int) $s['COURSE_PERIOD_ID'],
+			'period' => $s['PERIOD_SHORT_NAME'] !== null ? ltrim( $s['PERIOD_SHORT_NAME'], '0' ) : '',
+			'courseTitle' => ParseMLField( $s['COURSE_TITLE'] ),
+			'sectionCode' => $s['SHORT_NAME'],
+			'room' => $s['ROOM'],
+			'hasAttendance' => (string) $s['DOES_ATTENDANCE'] !== '',
+			'hasGradebook' => (bool) $s['GRADE_SCALE_ID'],
+		];
+	}, (array) $sections_RET ) );
 }

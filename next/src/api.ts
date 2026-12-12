@@ -1,0 +1,246 @@
+// Client for the Next plugin API (plugins/Next/api.php).
+// Same origin as RosarioSIS: the RosarioSIS session cookie authenticates every call.
+
+const API = '/plugins/Next/api.php';
+
+export type MenuItem = { program: string; title: string } | { section: string };
+export interface MenuModule {
+  id: string;
+  title: string;
+  items: MenuItem[];
+}
+
+export interface Session {
+  user: { staffId: number; name: string; profile: string };
+  school: { id: number; title: string; shortName: string | null } | null;
+  syear: number;
+  markingPeriod: { id: number; title: string; shortName: string; startDate: string; endDate: string } | null;
+  today: string;
+  csrfToken: string;
+  menu: MenuModule[];
+}
+
+export interface TcSection {
+  coursePeriodId: number;
+  periodId: number;
+  period: string;
+  periodTitle: string;
+  courseTitle: string;
+  sectionCode: string;
+  subject: string;
+  room: string | null;
+  students?: number;
+  attendance?: { taken: boolean } | null;
+  gradebook?: { toScore: number } | null;
+  meetsOn?: string;
+}
+
+export interface TeachingCenter {
+  date: string;
+  today: string;
+  schoolDay: boolean;
+  block: string | null;
+  rotationDay: number | null;
+  markingPeriodId: number | null;
+  prevSchoolDay: string | null;
+  nextSchoolDay: string | null;
+  sections: TcSection[];
+  notMeeting: TcSection[];
+}
+
+export interface SectionSummary {
+  coursePeriodId: number;
+  period: string;
+  courseTitle: string;
+  sectionCode: string;
+  room: string | null;
+  hasAttendance: boolean;
+  hasGradebook: boolean;
+}
+
+export interface SectionInfo {
+  coursePeriodId: number;
+  title: string;
+  courseTitle: string;
+  sectionCode: string;
+  room: string | null;
+  hasAttendance: boolean;
+  hasGradebook: boolean;
+}
+
+export interface AttendanceCode {
+  id: number;
+  title: string;
+  shortName: string;
+  stateCode: string;
+  default: boolean;
+}
+
+export interface AttendanceStudent {
+  studentId: number;
+  name: string;
+  lastName: string;
+  firstName: string;
+  grade: string | null;
+  codeId: number | null;
+  preselectedCodeId: number | null;
+  preselectedFrom: 'office' | 'default' | null;
+  comment: string;
+  office: { codeId: number; shortName: string | null; title: string | null; stateCode: string | null; comment: string | null } | null;
+  dailyComment: string | null;
+}
+
+export interface Attendance {
+  section: SectionInfo;
+  date: string;
+  today: string;
+  periodId: number;
+  periods: { id: number; title: string; shortName: string }[];
+  categoryId: number;
+  categories: { id: number; title: string }[];
+  canTake: boolean;
+  warnings: string[];
+  editable: boolean;
+  taken: boolean;
+  codes: AttendanceCode[];
+  students: AttendanceStudent[];
+}
+
+export interface GbGrade {
+  points: number | null;
+  comment: string;
+  submitted?: boolean;
+}
+
+export interface GbStudent {
+  studentId: number;
+  name: string;
+  lastName: string;
+  firstName: string;
+  grade: string | null;
+  activeStart: string | null;
+  activeEnd: string | null;
+  total: { points: number | null; possible: number | null; percent: number | null; letter: string | null };
+  byType: Record<string, number | null>;
+  grades: Record<string, GbGrade>;
+}
+
+export interface Gradebook {
+  section: SectionInfo;
+  markingPeriod: { id: number; title: string; shortName: string; startDate: string; endDate: string } | null;
+  today: string;
+  editable: boolean;
+  weighted: boolean;
+  showPercent: boolean;
+  showLetter: boolean;
+  types: { id: number; title: string; color: string | null; percent: number | null }[];
+  assignments: {
+    id: number;
+    typeId: number;
+    title: string;
+    points: number;
+    assignedDate: string | null;
+    dueDate: string | null;
+    due: boolean;
+    submission: boolean;
+  }[];
+  students: GbStudent[];
+}
+
+export interface Roster {
+  section: SectionInfo;
+  date: string;
+  students: { studentId: number; name: string; grade: string | null }[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    public body: Record<string, unknown> = {},
+  ) {
+    super(code);
+  }
+}
+
+let csrfToken = '';
+
+export function setCsrfToken(token: string) {
+  csrfToken = token;
+}
+
+async function request<T>(method: 'GET' | 'POST', action: string, params: Record<string, string | number | undefined> = {}, body?: unknown): Promise<T> {
+  const qs = new URLSearchParams({ action });
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') qs.set(k, String(v));
+  }
+  const res = await fetch(`${API}?${qs}`, {
+    method,
+    credentials: 'same-origin',
+    headers: method === 'POST' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {},
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let data: Record<string, unknown> = {};
+  try {
+    data = await res.json();
+  } catch {
+    throw new ApiError(res.status, 'bad_response');
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, String(data.error ?? 'error'), data);
+  }
+  return data as T;
+}
+
+export const api = {
+  session: () => request<Session>('GET', 'session'),
+  teachingCenter: (date?: string) => request<TeachingCenter>('GET', 'teaching-center', { date }),
+  sections: () => request<{ sections: SectionSummary[] }>('GET', 'sections'),
+  attendance: (cp: number, date?: string, period?: number, category?: number) =>
+    request<Attendance>('GET', 'attendance', { cp, date, period, category }),
+  saveAttendance: (body: {
+    coursePeriodId: number;
+    date: string;
+    periodId: number;
+    categoryId: number;
+    entries: { studentId: number; codeId: number; comment: string }[];
+  }) => request<Attendance>('POST', 'attendance', {}, body),
+  gradebook: (cp: number) => request<Gradebook>('GET', 'gradebook', { cp }),
+  saveGrades: (body: {
+    coursePeriodId: number;
+    grades: { studentId: number; assignmentId: number; points?: string; comment?: string }[];
+  }) => request<Gradebook>('POST', 'gradebook', {}, body),
+  roster: (cp: number) => request<Roster>('GET', 'roster', { cp }),
+};
+
+/**
+ * Sign in through RosarioSIS's own login form (index.php), so Next and the
+ * classic screens share one session. RosarioSIS answers a good login with a
+ * redirect and a bad one with its login page (200).
+ */
+export async function signIn(username: string, password: string): Promise<boolean> {
+  // Opens the RosarioSIS session (cookie) the login form needs.
+  await fetch('/index.php', { credentials: 'same-origin' });
+  const form = new URLSearchParams({ USERNAME: username, PASSWORD: password });
+  const res = await fetch('/index.php', {
+    method: 'POST',
+    credentials: 'same-origin',
+    body: form,
+    redirect: 'manual',
+  });
+  return res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
+}
+
+export async function signOut(): Promise<void> {
+  await fetch(`/index.php?modfunc=logout&token=${encodeURIComponent(csrfToken)}`, {
+    credentials: 'same-origin',
+    redirect: 'manual',
+  });
+}
+
+/** Link to a classic RosarioSIS program. */
+export function classicUrl(program: string, params: Record<string, string | number> = {}): string {
+  const qs = new URLSearchParams({ modname: program });
+  for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
+  return `/Modules.php?${qs}`;
+}

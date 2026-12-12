@@ -13,6 +13,16 @@
  */
 function NextApiSend( $status, $body )
 {
+	global $next_api_sent;
+
+	$next_api_sent = true;
+
+	// Drop anything RosarioSIS printed (notices, HTML): it would corrupt the JSON.
+	while ( ob_get_level() )
+	{
+		ob_end_clean();
+	}
+
 	http_response_code( $status );
 
 	header( 'Content-Type: application/json; charset=utf-8' );
@@ -55,13 +65,74 @@ function NextApiDateParam( $name )
 
 	$date = (string) $_GET[ $name ];
 
-	if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m )
-		|| ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) )
+	if ( ! NextApiIsDate( $date ) )
 	{
 		NextApiSend( 400, [ 'error' => 'bad_date' ] );
 	}
 
 	return $date;
+}
+
+/**
+ * Is the value a valid ISO date (YYYY-MM-DD)?
+ *
+ * @param string $date Value.
+ *
+ * @return bool
+ */
+function NextApiIsDate( $date )
+{
+	return is_string( $date )
+		&& preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m )
+		&& checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+}
+
+/**
+ * Integer request parameter
+ *
+ * @param string $name Parameter name.
+ *
+ * @return int 0 when missing.
+ */
+function NextApiIntParam( $name )
+{
+	return isset( $_GET[ $name ] ) ? (int) $_GET[ $name ] : 0;
+}
+
+/**
+ * Answer with a JSON error when RosarioSIS stops the request on its own
+ * (database error: db_show_error() prints HTML then exits).
+ */
+function NextApiShutdown()
+{
+	global $next_api_sent;
+
+	if ( ! empty( $next_api_sent ) )
+	{
+		return;
+	}
+
+	$output = '';
+
+	while ( ob_get_level() )
+	{
+		$output .= ob_get_clean();
+	}
+
+	if ( $output !== '' )
+	{
+		error_log( 'Next API: stopped with output: ' . mb_substr( strip_tags( $output ), 0, 500 ) );
+	}
+
+	if ( ! headers_sent() )
+	{
+		http_response_code( 500 );
+
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Cache-Control: no-store' );
+	}
+
+	echo json_encode( [ 'error' => 'server_error' ] );
 }
 
 /**
@@ -127,5 +198,67 @@ function NextApiSession()
 		// DBDate() is the sim date when one is set.
 		'today' => DBDate(),
 		'csrfToken' => $_SESSION['token'],
+		'menu' => NextApiMenu(),
 	];
+}
+
+/**
+ * The teacher's RosarioSIS menu: modules and the programs they may use
+ * Built by RosarioSIS's own Menu.php (active modules, profile, permissions).
+ * Next links these programs to the classic screens.
+ *
+ * @return array [ { id, title, items: [ { program, title } | { section } ] } ]
+ */
+function NextApiMenu()
+{
+	global $_ROSARIO, $RosarioModules;
+
+	require 'Menu.php';
+
+	$menu = [];
+
+	foreach ( (array) $_ROSARIO['Menu'] as $module => $programs )
+	{
+		$items = [];
+
+		foreach ( (array) $programs as $program => $title )
+		{
+			if ( $program === 'title' || $program === 'default' )
+			{
+				continue;
+			}
+
+			$title = trim( html_entity_decode( strip_tags( (string) $title ), ENT_QUOTES, 'UTF-8' ) );
+
+			if ( is_numeric( $program ) )
+			{
+				// Section heading.
+				$items[] = [ 'section' => $title ];
+
+				continue;
+			}
+
+			$items[] = [ 'program' => $program, 'title' => $title ];
+		}
+
+		// Drop headings with no program below them.
+		$items = array_values( array_filter( $items, function( $item, $i ) use ( $items )
+		{
+			return ! isset( $item['section'] )
+				|| ( isset( $items[ $i + 1 ] ) && ! isset( $items[ $i + 1 ]['section'] ) );
+		}, ARRAY_FILTER_USE_BOTH ) );
+
+		if ( ! $items )
+		{
+			continue;
+		}
+
+		$menu[] = [
+			'id' => $module,
+			'title' => trim( html_entity_decode( strip_tags( (string) issetVal( $programs['title'], $module ) ), ENT_QUOTES, 'UTF-8' ) ),
+			'items' => $items,
+		];
+	}
+
+	return $menu;
 }

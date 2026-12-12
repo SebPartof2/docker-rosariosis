@@ -1,0 +1,325 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type Session } from './api';
+import { schoolYear } from './format';
+import { Icon } from './icons';
+import { confirmLeave, href, useRoute } from './router';
+import { TeachingCenterPage } from './pages/TeachingCenter';
+import { AttendancePage } from './pages/Attendance';
+import { GradeBookPage } from './pages/GradeBook';
+import { RosterPage } from './pages/Roster';
+
+const SessionContext = createContext<Session | null>(null);
+
+export function useSession(): Session {
+  const s = useContext(SessionContext);
+  if (!s) throw new Error('No session');
+  return s;
+}
+
+type State =
+  | { kind: 'loading' }
+  | { kind: 'signedOut' }
+  | { kind: 'notTeacher' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; session: Session };
+
+export function App() {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      const session = await api.session();
+      setCsrfToken(session.csrfToken);
+      setState({ kind: 'ready', session });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setState({ kind: 'signedOut' });
+      else if (e instanceof ApiError && e.code === 'teachers_only') setState({ kind: 'notTeacher' });
+      else if (e instanceof ApiError && e.code === 'plugin_inactive')
+        setState({ kind: 'error', message: 'Next is not turned on. An administrator can activate the "Next" plugin in School > Configuration > Plugins.' });
+      else setState({ kind: 'error', message: 'Next could not reach RosarioSIS. Try again in a moment.' });
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    document.title = state.kind === 'ready' && state.session.school ? `Next · ${state.session.school.title}` : 'Next';
+  }, [state]);
+
+  if (state.kind === 'loading') return <div className="loading">Loading…</div>;
+  if (state.kind === 'signedOut') return <SignIn onSignedIn={load} />;
+  if (state.kind === 'notTeacher')
+    return (
+      <Message title="Next is for teachers for now">
+        Your account is not a teacher account. <a href="/Modules.php?modname=misc/Portal.php">Go to RosarioSIS</a>
+      </Message>
+    );
+  if (state.kind === 'error')
+    return (
+      <Message title="Something went wrong">
+        {state.message} <button className="btn" onClick={load}>Try again</button>
+      </Message>
+    );
+
+  return (
+    <SessionContext.Provider value={state.session}>
+      <Shell onSignedOut={() => setState({ kind: 'signedOut' })} />
+    </SessionContext.Provider>
+  );
+}
+
+function Message({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="signin">
+      <Header />
+      <div className="signin-box">
+        <h1>{title}</h1>
+        <p style={{ marginTop: 12 }}>{children}</p>
+      </div>
+    </div>
+  );
+}
+
+function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const ok = await signIn(username, password);
+      if (!ok) {
+        setError('Incorrect username or password.');
+        return;
+      }
+      onSignedIn();
+    } catch {
+      setError('Could not reach RosarioSIS. Try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="signin">
+      <Header />
+      <form className="signin-box" onSubmit={submit}>
+        <h1>Sign in</h1>
+        <p>Use your RosarioSIS username and password.</p>
+        {error && (
+          <div className="notice err" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="u">Username</label>
+          <input id="u" className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
+        </div>
+        <div className="field">
+          <label htmlFor="p">Password</label>
+          <input id="p" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </div>
+        <button className="btn primary big" style={{ width: '100%' }} disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+        <div className="alt">
+          First login, password reset or other sign-in options: <a href="/index.php">sign in on RosarioSIS</a>, then come back to /next/.
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: () => void; onSignedOut?: () => void }) {
+  const [acctOpen, setAcctOpen] = useState(false);
+
+  useEffect(() => {
+    if (!acctOpen) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element).closest('.acct')) setAcctOpen(false);
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [acctOpen]);
+
+  async function logout() {
+    if (!confirmLeave()) return;
+    await signOut();
+    onSignedOut?.();
+  }
+
+  const short = session?.school?.shortName || session?.school?.title.split(' ')[0];
+
+  return (
+    <header className="hdr">
+      {onMenu && (
+        <button className="hdr-btn l" aria-label="Main menu" onClick={onMenu}>
+          <Icon name="menu" size={26} />
+        </button>
+      )}
+      <a className="brand" href={href('/')}>
+        <b>next</b>
+        {short && <span className="hide-sm">for {short}</span>}
+      </a>
+      {session && (
+        <div className="hdr-right">
+          <div className="ctx" title="School, school year and marking period. Change them in RosarioSIS.">
+            <span className="hide-sm">{session.school?.title} &nbsp;·&nbsp;</span>
+            {schoolYear(session.syear)}
+            {session.markingPeriod && <>&nbsp;·&nbsp;{session.markingPeriod.shortName || session.markingPeriod.title}</>}
+          </div>
+          <div className="acct">
+            <button className="hdr-btn r" aria-label="Account" aria-expanded={acctOpen} onClick={() => setAcctOpen((o) => !o)}>
+              <Icon name="user" size={26} />
+            </button>
+            {acctOpen && (
+              <div className="acct-menu" role="menu">
+                <div className="who">
+                  <b>{session.user.name}</b>
+                  <span>Teacher</span>
+                </div>
+                <a role="menuitem" href={classicUrl('misc/Portal.php')}>
+                  <Icon name="open" size={18} color="#616161" /> Open RosarioSIS
+                </a>
+                <a role="menuitem" href={classicUrl('Users/Preferences.php')}>
+                  <Icon name="user" size={18} color="#616161" /> My Preferences
+                </a>
+                <button role="menuitem" onClick={logout}>
+                  <Icon name="close" size={18} color="#616161" /> Log Out
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const session = useSession();
+  const route = useRoute();
+  const [module, setModule] = useState<string | null>(null);
+  const current = session.menu.find((m) => m.id === module);
+
+  const home = route.path.length === 0;
+
+  return (
+    <>
+      <div className={`nav-scrim${open ? ' open' : ''}`} onClick={onClose} />
+      <nav className={`nav ${open ? 'open' : 'closed'}`} aria-label="Main menu">
+        {current ? (
+          <>
+            <button className="back" onClick={() => setModule(null)}>
+              <Icon name="chevL" size={20} /> Main Menu
+            </button>
+            <div className="nav-title">{current.title}</div>
+            <div className="sub">
+              {current.items.map((item, i) =>
+                'section' in item ? (
+                  <div key={i} className="sec">
+                    {item.section}
+                  </div>
+                ) : (
+                  <a key={i} href={classicUrl(item.program)}>
+                    {item.title}
+                  </a>
+                ),
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="nav-title">Main Menu</div>
+            <a className={`item${home ? ' current' : ''}`} href={href('/')} onClick={onClose}>
+              Teaching Center
+            </a>
+            <div className="group-title">RosarioSIS</div>
+            {session.menu.map((m) => (
+              <button key={m.id} className="item" onClick={() => setModule(m.id)}>
+                {m.title}
+                <span aria-hidden="true" className="chev">
+                  ›
+                </span>
+              </button>
+            ))}
+          </>
+        )}
+      </nav>
+    </>
+  );
+}
+
+function Shell({ onSignedOut }: { onSignedOut: () => void }) {
+  const session = useSession();
+  const route = useRoute();
+  const wide = () => window.matchMedia('(min-width: 901px)').matches;
+  const [menuOpen, setMenuOpen] = useState(wide);
+
+  useEffect(() => {
+    // New page: start at the top. On phones and tablets the menu is an overlay: close it.
+    window.scrollTo(0, 0);
+    if (!wide()) setMenuOpen(false);
+  }, [route]);
+
+  const [page, id] = route.path;
+  const cp = Number(id);
+
+  let content: ReactNode;
+  if (!page) content = <TeachingCenterPage date={route.query.get('date') ?? undefined} />;
+  else if (page === 'attendance' && cp)
+    content = (
+      <AttendancePage
+        key={`${cp}-${route.query.get('date')}-${route.query.get('period')}-${route.query.get('category')}`}
+        coursePeriodId={cp}
+        date={route.query.get('date') ?? session.today}
+        periodId={Number(route.query.get('period')) || undefined}
+        categoryId={Number(route.query.get('category')) || undefined}
+      />
+    );
+  else if (page === 'gradebook' && cp) content = <GradeBookPage key={cp} coursePeriodId={cp} />;
+  else if (page === 'roster' && cp) content = <RosterPage key={cp} coursePeriodId={cp} />;
+  else
+    content = (
+      <Page title="Not found">
+        <div className="panel empty">
+          This page does not exist. <a href={href('/')}>Go to Teaching Center</a>
+        </div>
+      </Page>
+    );
+
+  return (
+    <>
+      <Header session={session} onMenu={() => setMenuOpen((o) => !o)} onSignedOut={onSignedOut} />
+      <div className="frame">
+        <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+        <div className="main">{content}</div>
+      </div>
+    </>
+  );
+}
+
+/** Page frame: title bar with breadcrumb, then content. */
+export function Page({ title, children, crumb = true }: { title: string; children: ReactNode; crumb?: boolean }) {
+  return (
+    <>
+      <div className="pagehdr">
+        <h1>{title}</h1>
+        {crumb && (
+          <div className="crumbs hide-sm">
+            <a href={href('/')}>Instruction</a>
+            <span className="sep">›</span>
+            {title}
+          </div>
+        )}
+      </div>
+      <div className="content">{children}</div>
+    </>
+  );
+}

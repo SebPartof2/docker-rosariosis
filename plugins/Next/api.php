@@ -9,6 +9,12 @@
  *
  * GET  api.php?action=session
  * GET  api.php?action=teaching-center&date=YYYY-MM-DD
+ * GET  api.php?action=attendance&cp=ID&date=YYYY-MM-DD[&period=ID][&category=ID]
+ * POST api.php?action=attendance        { coursePeriodId, date, periodId, categoryId, entries }
+ * GET  api.php?action=gradebook&cp=ID
+ * POST api.php?action=gradebook         { coursePeriodId, grades }
+ * GET  api.php?action=roster&cp=ID
+ * GET  api.php?action=sections
  *
  * Writes (POST) must send the X-CSRF-Token header returned by action=session.
  *
@@ -47,6 +53,11 @@ if ( $boot_output !== '' && trim( $boot_output ) !== '' )
 
 	NextApiSend( 500, [ 'error' => 'boot_failed' ] );
 }
+
+// From here on, capture stray output and answer JSON even if RosarioSIS exits.
+register_shutdown_function( 'NextApiShutdown' );
+
+ob_start();
 
 global $RosarioPlugins;
 
@@ -95,6 +106,66 @@ switch ( $method . ' ' . $action )
 		$date = NextApiDateParam( 'date' );
 
 		NextApiSend( 200, NextTeachingCenter( $date ) );
+
+	case 'GET sections':
+
+		require_once __DIR__ . '/includes/TeachingCenter.fnc.php';
+
+		NextApiSend( 200, [ 'sections' => NextSections() ] );
+
+	case 'GET attendance':
+
+		require_once __DIR__ . '/includes/TeachingCenter.fnc.php';
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Attendance.fnc.php';
+
+		NextApiSend( 200, NextAttendance(
+			NextApiIntParam( 'cp' ),
+			NextApiDateParam( 'date' ),
+			NextApiIntParam( 'period' ),
+			NextApiIntParam( 'category' )
+		) );
+
+	case 'POST attendance':
+
+		require_once __DIR__ . '/includes/TeachingCenter.fnc.php';
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Attendance.fnc.php';
+
+		NextApiSend( 200, NextAttendanceSave( NextApiJsonBody() ) );
+
+	case 'GET gradebook':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+
+		NextApiSend( 200, NextGradebook( NextApiIntParam( 'cp' ) ) );
+
+	case 'POST gradebook':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+
+		NextApiSend( 200, NextGradebookSave( NextApiJsonBody() ) );
+
+	case 'GET roster':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+
+		$section = NextApiSection( NextApiIntParam( 'cp' ) );
+
+		NextApiSend( 200, [
+			'section' => NextApiSectionPayload( $section ),
+			'date' => DBDate(),
+			'students' => array_values( array_map( function( $s )
+			{
+				return [
+					'studentId' => (int) $s['STUDENT_ID'],
+					'name' => $s['FULL_NAME'],
+					'grade' => $s['GRADE_SHORT'],
+				];
+			}, (array) NextApiRoster( DBDate() ) ) ),
+		] );
 
 	default:
 

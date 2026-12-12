@@ -3,6 +3,16 @@
 # Best Dockerfile practices: https://docs.docker.com/develop/develop-images/dockerfile_best-practices/
 # Lint Dockerfile: https://hadolint.github.io/hadolint/
 
+# --- Next portal (static app, served at /next/) ----------------------------
+# Built here so the image needs no Node.js at runtime. See next/.
+FROM node:24-bookworm-slim AS next-build
+WORKDIR /next
+COPY next/package.json next/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY next/ ./
+RUN npm run build
+# ---------------------------------------------------------------------------
+
 # https://hub.docker.com/_/php/tags?name=apache
 FROM php:8.3-apache-bookworm
 
@@ -182,6 +192,9 @@ RUN dest=/usr/src/rosariosis/modules/Staff_Parents_Import; \
 COPY modules/ /usr/src/rosariosis/modules/
 COPY plugins/ /usr/src/rosariosis/plugins/
 RUN rm -f /usr/src/rosariosis/modules/.gitkeep /usr/src/rosariosis/plugins/.gitkeep
+
+# Next portal build: /next/ (its JSON API is the plugins/Next plugin above).
+COPY --from=next-build /next/dist/ /usr/src/rosariosis/next/
 # ---------------------------------------------------------------------------
 
 # Copy our configuration files.
