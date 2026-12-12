@@ -202,57 +202,75 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
   );
 }
 
-function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const session = useSession();
-  const route = useRoute();
-  const [module, setModule] = useState<string | null>(null);
-  const current = session.menu.find((m) => m.id === module);
+const NAV = [
+  { page: '', title: 'Teaching Center' },
+  { page: 'attendance', title: 'Attendance' },
+  { page: 'gradebook', title: 'Grade Book' },
+  { page: 'roster', title: 'Roster' },
+] as const;
 
-  const home = route.path.length === 0;
+function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const route = useRoute();
+  const page = route.path[0] ?? '';
 
   return (
     <>
       <div className={`nav-scrim${open ? ' open' : ''}`} onClick={onClose} />
       <nav className={`nav ${open ? 'open' : 'closed'}`} aria-label="Main menu">
-        {current ? (
-          <>
-            <button className="back" onClick={() => setModule(null)}>
-              <Icon name="chevL" size={20} /> Main Menu
-            </button>
-            <div className="nav-title">{current.title}</div>
-            <div className="sub">
-              {current.items.map((item, i) =>
-                'section' in item ? (
-                  <div key={i} className="sec">
-                    {item.section}
-                  </div>
-                ) : (
-                  <a key={i} href={classicUrl(item.program)}>
-                    {item.title}
-                  </a>
-                ),
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="nav-title">Main Menu</div>
-            <a className={`item${home ? ' current' : ''}`} href={href('/')} onClick={onClose}>
-              Teaching Center
-            </a>
-            <div className="group-title">RosarioSIS</div>
-            {session.menu.map((m) => (
-              <button key={m.id} className="item" onClick={() => setModule(m.id)}>
-                {m.title}
-                <span aria-hidden="true" className="chev">
-                  ›
-                </span>
-              </button>
-            ))}
-          </>
-        )}
+        <div className="nav-title">Main Menu</div>
+        {NAV.map((n) => (
+          <a
+            key={n.page}
+            className={`item${page === n.page ? ' current' : ''}`}
+            href={href(n.page ? `/${n.page}` : '/')}
+          >
+            {n.title}
+          </a>
+        ))}
       </nav>
     </>
+  );
+}
+
+/** The section last opened in Next, so menu links return to it. */
+let lastSection: number | null = null;
+
+/** Menu link without a section: open the last section used, else a sensible first one. */
+function OpenSection({ page }: { page: 'attendance' | 'gradebook' | 'roster' }) {
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const go = (cp: number) => live && window.location.replace(href(`/${page}/${cp}`));
+    (async () => {
+      if (page === 'attendance') {
+        // Today's sections that take attendance: the first not taken yet, else the first.
+        const tc = await api.teachingCenter();
+        const take = tc.sections.filter((s) => s.attendance);
+        const pick =
+          take.find((s) => s.coursePeriodId === lastSection) ?? take.find((s) => !s.attendance?.taken) ?? take[0];
+        if (pick) return go(pick.coursePeriodId);
+        if (live) setMessage('None of your sections take attendance today.');
+        return;
+      }
+      const { sections } = await api.sections();
+      const usable = page === 'gradebook' ? sections.filter((s) => s.hasGradebook) : sections;
+      const pick = usable.find((s) => s.coursePeriodId === lastSection) ?? usable[0];
+      if (pick) return go(pick.coursePeriodId);
+      if (live) setMessage(page === 'gradebook' ? 'None of your sections have a grade book.' : 'You have no sections.');
+    })().catch(() => live && setMessage('Could not load your sections.'));
+    return () => {
+      live = false;
+    };
+  }, [page]);
+
+  const title = NAV.find((n) => n.page === page)!.title;
+  return (
+    <Page title={title}>
+      <div className="panel empty">
+        {message ?? 'Loading…'} {message && <a href={href('/')}>Go to Teaching Center</a>}
+      </div>
+    </Page>
   );
 }
 
@@ -270,6 +288,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const [page, id] = route.path;
   const cp = Number(id);
+  if (cp) lastSection = cp;
 
   let content: ReactNode;
   if (!page) content = <TeachingCenterPage date={route.query.get('date') ?? undefined} />;
@@ -285,6 +304,8 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     );
   else if (page === 'gradebook' && cp) content = <GradeBookPage key={cp} coursePeriodId={cp} />;
   else if (page === 'roster' && cp) content = <RosterPage key={cp} coursePeriodId={cp} />;
+  else if ((page === 'attendance' || page === 'gradebook' || page === 'roster') && !id)
+    content = <OpenSection key={page} page={page} />;
   else
     content = (
       <Page title="Not found">
