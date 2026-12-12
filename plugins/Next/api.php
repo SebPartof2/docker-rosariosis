@@ -48,6 +48,14 @@ if ( $boot_output !== '' && trim( $boot_output ) !== '' )
 	NextApiSend( 500, [ 'error' => 'boot_failed' ] );
 }
 
+global $RosarioPlugins;
+
+if ( empty( $RosarioPlugins['Next'] ) )
+{
+	// Plugin not activated in School > Configuration > Plugins.
+	NextApiSend( 404, [ 'error' => 'plugin_inactive' ] );
+}
+
 if ( empty( $_SESSION['STAFF_ID'] ) )
 {
 	NextApiSend( 401, [ 'error' => 'not_logged_in' ] );

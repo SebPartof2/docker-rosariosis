@@ -235,5 +235,9 @@ ins('attendance_completed', ['staff_id', 'school_date', 'period_id', 'table_name
 sql(f"""INSERT INTO portal_notes (school_id, syear, title, content, sort_order, published_user, start_date, end_date, published_profiles)
 VALUES ({SCHOOL}, {SYEAR}, 'Q3 grades due 03/12', 'Final Q3 grades must be entered by Friday 03/12 at 3:00 PM.', 1, 1, '{SIM_DATE - dt.timedelta(3)}', '2027-03-12', ',teacher,');""")
 
+# Activate the Next plugin (its API answers only when active).
+sql("""UPDATE config SET config_value = 'a:3:{s:23:"Content_Security_Policy";b:1;s:6:"Moodle";b:0;s:4:"Next";b:1;}'
+WHERE title = 'PLUGINS' AND school_id = 0;""")
+
 sql('COMMIT;')
 print('\n'.join(out))
