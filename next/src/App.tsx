@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type Session } from './api';
-import { schoolYear } from './format';
+import { mdy, schoolYear } from './format';
 import { Icon } from './icons';
 import { confirmLeave, href, useRoute } from './router';
 import { TeachingCenterPage } from './pages/TeachingCenter';
 import { AttendancePage } from './pages/Attendance';
 import { GradeBookPage } from './pages/GradeBook';
 import { RosterPage } from './pages/Roster';
+import { FinalGradesPage } from './pages/FinalGrades';
+import { Avatar } from './components/StudentCard';
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -138,6 +140,10 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 
 function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: () => void; onSignedOut?: () => void }) {
   const [acctOpen, setAcctOpen] = useState(false);
+  const route = useRoute();
+
+  // A new page closes the account menu.
+  useEffect(() => setAcctOpen(false), [route]);
 
   useEffect(() => {
     if (!acctOpen) return;
@@ -175,15 +181,49 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
             {session.markingPeriod && <>&nbsp;·&nbsp;{session.markingPeriod.shortName || session.markingPeriod.title}</>}
           </div>
           <div className="acct">
-            <button className="hdr-btn r" aria-label="Account" aria-expanded={acctOpen} onClick={() => setAcctOpen((o) => !o)}>
-              <Icon name="user" size={26} />
+            <button className="hdr-btn r acct-btn" aria-label={`Account: ${session.user.name}`} aria-expanded={acctOpen} onClick={() => setAcctOpen((o) => !o)}>
+              <Avatar name={`${session.user.firstName} ${session.user.lastName}`} photo={session.user.photo} size={34} />
+              <span className="acct-name hide-sm">
+                <b>{[session.user.title, session.user.lastName].filter(Boolean).join(' ')}</b>
+                <span>{session.user.profileTitle ?? 'Teacher'}</span>
+              </span>
             </button>
             {acctOpen && (
               <div className="acct-menu" role="menu">
-                <div className="who">
-                  <b>{session.user.name}</b>
-                  <span>Teacher</span>
+                <div className="profile">
+                  <Avatar name={`${session.user.firstName} ${session.user.lastName}`} photo={session.user.photo} size={56} />
+                  <div>
+                    <b>
+                      {session.user.title ? `${session.user.title} ` : ''}
+                      {session.user.name}
+                    </b>
+                    <span>{session.user.profileTitle ?? 'Teacher'}</span>
+                    {session.school && <span>{session.school.title}</span>}
+                  </div>
                 </div>
+                <dl className="profile-facts">
+                  <dt>Username</dt>
+                  <dd>{session.user.username}</dd>
+                  {session.user.email && (
+                    <>
+                      <dt>Email</dt>
+                      <dd>{session.user.email}</dd>
+                    </>
+                  )}
+                  <dt>Sections</dt>
+                  <dd>
+                    {session.user.sections} in {schoolYear(session.syear)}
+                  </dd>
+                  {session.user.lastLogin && (
+                    <>
+                      <dt>Last login</dt>
+                      <dd>{lastLogin(session.user.lastLogin)}</dd>
+                    </>
+                  )}
+                </dl>
+                <a role="menuitem" href={classicUrl('Users/User.php', { staff_id: session.user.staffId })}>
+                  <Icon name="user" size={18} color="#616161" /> My Info
+                </a>
                 <a role="menuitem" href={classicUrl('misc/Portal.php')}>
                   <Icon name="open" size={18} color="#616161" /> Open RosarioSIS
                 </a>
@@ -202,12 +242,23 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
   );
 }
 
+/** "2026-12-12 11:59:23.79" -> "12/12/2026 11:59 AM". */
+function lastLogin(ts: string): string {
+  const [d, t = ''] = ts.split(' ');
+  const [h, m] = t.split(':').map(Number);
+  if (Number.isNaN(h)) return mdy(d);
+  return `${mdy(d)} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 const NAV = [
   { page: '', title: 'Teaching Center' },
   { page: 'attendance', title: 'Attendance' },
   { page: 'gradebook', title: 'Grade Book' },
+  { page: 'final-grades', title: 'Final Grades' },
   { page: 'roster', title: 'Roster' },
 ] as const;
+
+type SectionPage = 'attendance' | 'gradebook' | 'final-grades' | 'roster';
 
 function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const route = useRoute();
@@ -236,7 +287,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 let lastSection: number | null = null;
 
 /** Menu link without a section: open the last section used, else a sensible first one. */
-function OpenSection({ page }: { page: 'attendance' | 'gradebook' | 'roster' }) {
+function OpenSection({ page }: { page: SectionPage }) {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -254,10 +305,10 @@ function OpenSection({ page }: { page: 'attendance' | 'gradebook' | 'roster' }) 
         return;
       }
       const { sections } = await api.sections();
-      const usable = page === 'gradebook' ? sections.filter((s) => s.hasGradebook) : sections;
+      const usable = page === 'gradebook' || page === 'final-grades' ? sections.filter((s) => s.hasGradebook) : sections;
       const pick = usable.find((s) => s.coursePeriodId === lastSection) ?? usable[0];
       if (pick) return go(pick.coursePeriodId);
-      if (live) setMessage(page === 'gradebook' ? 'None of your sections have a grade book.' : 'You have no sections.');
+      if (live) setMessage(page === 'gradebook' || page === 'final-grades' ? 'None of your sections have a grade book.' : 'You have no sections.');
     })().catch(() => live && setMessage('Could not load your sections.'));
     return () => {
       live = false;
@@ -302,9 +353,15 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         categoryId={Number(route.query.get('category')) || undefined}
       />
     );
-  else if (page === 'gradebook' && cp) content = <GradeBookPage key={cp} coursePeriodId={cp} />;
+  else if (page === 'gradebook' && cp) {
+    const mp = Number(route.query.get('mp')) || undefined;
+    content = <GradeBookPage key={`${cp}-${mp}`} coursePeriodId={cp} mp={mp} />;
+  } else if (page === 'final-grades' && cp) {
+    const mp = Number(route.query.get('mp')) || undefined;
+    content = <FinalGradesPage key={`${cp}-${mp}`} coursePeriodId={cp} mp={mp} />;
+  }
   else if (page === 'roster' && cp) content = <RosterPage key={cp} coursePeriodId={cp} />;
-  else if ((page === 'attendance' || page === 'gradebook' || page === 'roster') && !id)
+  else if ((page === 'attendance' || page === 'gradebook' || page === 'final-grades' || page === 'roster') && !id)
     content = <OpenSection key={page} page={page} />;
   else
     content = (

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, classicUrl, type Roster } from '../api';
+import { api, ApiError, type Roster } from '../api';
 import { Page } from '../App';
+import { StudentCard } from '../components/StudentCard';
 import { href } from '../router';
 
 export function RosterPage({ coursePeriodId }: { coursePeriodId: number }) {
   const [data, setData] = useState<Roster | null>(null);
   const [error, setError] = useState('');
+  const [card, setCard] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -64,7 +66,9 @@ export function RosterPage({ coursePeriodId }: { coursePeriodId: number }) {
             {data.students.map((st) => (
               <tr key={st.studentId}>
                 <td>
-                  <a href={classicUrl('Students/Student.php', { student_id: st.studentId })}>{st.name}</a>
+                  <button className="stu" onClick={() => setCard(st.studentId)}>
+                    {st.name}
+                  </button>
                 </td>
                 <td>{st.grade}</td>
                 <td className="hide-sm">{st.studentId}</td>
@@ -74,6 +78,7 @@ export function RosterPage({ coursePeriodId }: { coursePeriodId: number }) {
         </table>
         {data.students.length === 0 && <div className="empty">No students are scheduled in this section.</div>}
       </div>
+      {card !== null && <StudentCard studentId={card} coursePeriodId={coursePeriodId} onClose={() => setCard(null)} />}
     </Page>
   );
 }

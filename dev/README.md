@@ -16,7 +16,12 @@ Then open http://localhost:8095/next/ and sign in as `teacher` / `teacher`
 141 students, six sections for the teacher (period 4 meets MWF only), a Q3
 gradebook and February attendance. The sim date is set to Tue 2027-03-02 (Day B):
 periods 1, 2 and Advisory have attendance taken, Geometry period 3 has 12 scores
-left on Proof Worksheet 3, and the office has excused Layla Ibrahim.
+left on Proof Worksheet 3, and the office has excused Layla Ibrahim. The teacher's
+first 24 students have two parent contacts each, for the student card.
+
+Q3 final grades open for posting on 03/12, after the sim date, so they are read-only.
+To try entering them, open the window in the database
+(`UPDATE school_marking_periods SET post_start_date='2027-03-01' WHERE marking_period_id=6;`).
 
 Run it on a fresh install only. To start over:
 
@@ -40,7 +45,9 @@ npm run build      # type check + production build
 ```
 
 Routes: `#/` Teaching Center, `#/attendance/<course period>`,
-`#/gradebook/<course period>`, `#/roster/<course period>`.
+`#/gradebook/<course period>[?mp=<quarter>]`, `#/final-grades/<course period>[?mp=<period>]`,
+`#/roster/<course period>`. Without a course period, Attendance, Grade Book, Final
+Grades and Roster open the last section used.
 
 ## Next API
 

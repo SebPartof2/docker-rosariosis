@@ -15,4 +15,18 @@ where it has them:
   kept, `UpdateAttendanceDaily()`, `attendance_completed`, its action hooks).
 - Grade book: `modules/Grades/Grades.php` (points, `*`, `85%`, letter grades;
   totals from `FinalGradesQtrOrProCalculate()`; its `before_save` hook and
-  automatic final grades).
+  automatic final grades). Any quarter of the school year (`mp`), not only the
+  one picked in RosarioSIS's side menu.
+- Assignments: `modules/Grades/Assignments.php` (add, edit, delete with its
+  grades, file and online submissions; new categories; its hooks). Not in Next:
+  the file upload, and the description editor (plain text).
+- Final grades: `modules/Grades/InputFinalGrades.php` (grade posting dates,
+  letter / percent / GPA / credits, `grades_completed`, class rank). Not in Next:
+  report card comment codes. "Complete" means every student on the roster has a
+  grade (the classic screen checks the last student saved only).
+- Student card: students in the teacher's sections only; photo and contacts
+  follow the teacher profile's Student Info tab permissions.
+
+Text from the JSON body goes through `NextApiText()` (`strip_tags()` and
+`DBEscapeString()`, as RosarioSIS does for `$_REQUEST`): `DBInsert()` and
+`DBUpdate()` expect escaped values. Use it for every text value written.

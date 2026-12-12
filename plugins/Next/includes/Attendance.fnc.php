@@ -208,7 +208,7 @@ function NextAttendanceSave( $body )
 			NextApiSend( 400, [ 'error' => 'bad_code', 'studentId' => $student_id ] );
 		}
 
-		$comment = isset( $entry['comment'] ) ? mb_substr( trim( (string) $entry['comment'] ), 0, 100 ) : null;
+		$comment = isset( $entry['comment'] ) ? NextApiText( $entry['comment'], 100 ) : null;
 
 		$clean[ $student_id ] = [ $code_id, $comment ];
 	}

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, classicUrl, type Gradebook, type GbStudent, type SectionSummary } from '../api';
 import { Page } from '../App';
+import { AssignmentDialog } from '../components/AssignmentDialog';
+import { StudentCard } from '../components/StudentCard';
 import { byLastName, lastFirst, md, mdy, pct, points } from '../format';
 import { Icon } from '../icons';
-import { navigate, setUnsaved } from '../router';
+import { href, navigate, setUnsaved } from '../router';
 
 type Edit = { points?: string; comment?: string };
 const key = (sid: number, aid: number) => `${sid}:${aid}`;
@@ -14,7 +16,7 @@ function looksValid(v: string): boolean {
   return t === '' || t === '*' || /^\d+([.,]\d+)?%?$/.test(t) || /^[A-Za-z][A-Za-z+\-]{0,3}$/.test(t);
 }
 
-export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
+export function GradeBookPage({ coursePeriodId, mp: mpParam }: { coursePeriodId: number; mp?: number }) {
   const [data, setData] = useState<Gradebook | null>(null);
   const [sections, setSections] = useState<SectionSummary[]>([]);
   const [error, setError] = useState('');
@@ -25,12 +27,14 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
   const [sel, setSel] = useState<{ sid: number; aid: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [card, setCard] = useState<number | null>(null);
   const inputs = useRef(new Map<string, HTMLInputElement>());
 
   useEffect(() => {
     let live = true;
     api
-      .gradebook(coursePeriodId)
+      .gradebook(coursePeriodId, mpParam)
       .then((d) => live && setData(d))
       .catch((e) =>
         live &&
@@ -39,7 +43,9 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
             ? 'This section has no grade book (no grading scale).'
             : e instanceof ApiError && e.code === 'section_not_found'
               ? 'This section is not one of yours.'
-              : 'Could not load the grade book.',
+              : e instanceof ApiError && e.code === 'bad_marking_period'
+                ? 'That marking period is not one of this school year.'
+                : 'Could not load the grade book.',
         ),
       );
     api
@@ -49,7 +55,7 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
     return () => {
       live = false;
     };
-  }, [coursePeriodId]);
+  }, [coursePeriodId, mpParam]);
 
   const dirty = Object.keys(edits).length > 0;
   useEffect(() => {
@@ -116,7 +122,7 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
     setSaving(true);
     setMessage(null);
     try {
-      const d = await api.saveGrades({ coursePeriodId, grades });
+      const d = await api.saveGrades({ coursePeriodId, markingPeriodId: gb.markingPeriod!.id, grades });
       setData(d);
       setEdits({});
       setBad({});
@@ -147,6 +153,19 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
   const selAssignment = sel ? gb.assignments.find((a) => a.id === sel.aid) : undefined;
   const mp = gb.markingPeriod;
   const readOnly = !gb.editable;
+  // Keep the quarter in links only when it is not the current one.
+  const mpQuery = mp && mp.id !== gb.currentMarkingPeriodId ? mp.id : undefined;
+  const canAdd = gb.canManageAssignments && !!mp;
+
+  function assignmentSaved(g: Gradebook, text: string, deletedId?: number) {
+    setData(g);
+    setEditing(null);
+    if (deletedId) {
+      setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.endsWith(`:${deletedId}`))));
+      if (sel?.aid === deletedId) setSel(null);
+    }
+    setMessage({ kind: 'ok', text });
+  }
 
   return (
     <Page title="Grade Book">
@@ -155,7 +174,7 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
           <div className="field">
             <label htmlFor="gbsec">Section</label>
             <div className="select">
-              <select id="gbsec" value={coursePeriodId} onChange={(e) => navigate(`/gradebook/${e.target.value}`)} style={{ width: 300 }}>
+              <select id="gbsec" value={coursePeriodId} onChange={(e) => navigate(`/gradebook/${e.target.value}`, { mp: mpQuery })} style={{ width: 300 }}>
                 {(sections.length ? sections : [{ coursePeriodId, period: '', sectionCode: gb.section.sectionCode, courseTitle: gb.section.courseTitle }]).map((s) => (
                   <option key={s.coursePeriodId} value={s.coursePeriodId}>
                     {s.period ? `${s.period}) ` : ''}
@@ -180,19 +199,45 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
               <Icon name="dropdown" size={24} color="#424242" />
             </div>
           </div>
+          <div className="field">
+            <label htmlFor="gbmp">Quarter</label>
+            <div className="select">
+              <select
+                id="gbmp"
+                value={mp?.id ?? ''}
+                onChange={(e) => {
+                  const id = Number(e.target.value);
+                  navigate(`/gradebook/${coursePeriodId}`, { mp: id !== gb.currentMarkingPeriodId ? id : undefined });
+                }}
+                style={{ width: 190 }}
+              >
+                {gb.markingPeriods.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title}
+                    {m.id === gb.currentMarkingPeriodId ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+              <Icon name="dropdown" size={24} color="#424242" />
+            </div>
+          </div>
           {mp && (
             <div className="mp">
-              {mp.shortName || mp.title} · {mdy(mp.startDate)} – {mdy(mp.endDate)}
+              {mdy(mp.startDate)} – {mdy(mp.endDate)}
             </div>
           )}
         </div>
         <div className="gb-tools">
-          <a className="btn link" href={classicUrl('Grades/Assignments.php', { period: coursePeriodId })}>
-            + Add Assignment
-          </a>
-          <a className="btn" href={classicUrl('Grades/InputFinalGrades.php', { period: coursePeriodId })}>
-            Final Grades
-          </a>
+          {canAdd && (
+            <button className="btn link" onClick={() => setEditing(0)}>
+              + Add Assignment
+            </button>
+          )}
+          {gb.canFinalGrades && (
+            <a className="btn" href={href(`/final-grades/${coursePeriodId}`, { mp: mpQuery })}>
+              Final Grades
+            </a>
+          )}
           <button className="btn primary" onClick={save} disabled={!dirty || saving || readOnly}>
             {saving ? 'Saving…' : 'Save'}
           </button>
@@ -242,8 +287,14 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
 
       {gb.assignments.length === 0 ? (
         <div className="panel empty">
-          No assignments in {mp?.title ?? 'this marking period'} yet.{' '}
-          <a href={classicUrl('Grades/Assignments.php', { period: coursePeriodId })}>Add an assignment</a>
+          No assignments in {mp?.title ?? 'this marking period'} yet.
+          {canAdd && (
+            <div style={{ marginTop: 12 }}>
+              <button className="btn primary" onClick={() => setEditing(0)}>
+                + Add Assignment
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="gbwrap">
@@ -279,7 +330,13 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
                     const n = toScore(a.id);
                     return (
                       <th key={a.id} scope="col" rowSpan={2} className="asg">
-                        <b title={a.title}>{a.title}</b>
+                        {gb.canManageAssignments ? (
+                          <button className="asg-title" title={`Edit ${a.title}`} onClick={() => setEditing(a.id)}>
+                            {a.title}
+                          </button>
+                        ) : (
+                          <b title={a.title}>{a.title}</b>
+                        )}
                         <span className="meta">Due: {a.dueDate ? md(a.dueDate) : 'N/A'}</span>
                         <span className="cat">
                           <span className="swatch" style={{ background: t?.color || '#BDBDBD' }} />
@@ -323,7 +380,9 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
                     <tr key={s.studentId}>
                       <th scope="row" className="stick" title={s.name}>
                         <span style={{ display: 'inline-block', width: 24, color: '#424242' }}>{s.grade}</span>
-                        {lastFirst(s)}
+                        <button className="stu" onClick={() => setCard(s.studentId)}>
+                          {lastFirst(s)}
+                        </button>
                       </th>
                       <td className="gt" style={{ padding: 0, borderRight: '2px solid #1F6DB5' }} />
                       {showTotals && (
@@ -366,6 +425,7 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
                               aria-label={`${a.title}, ${lastFirst(s)}, out of ${a.points}`}
                               className={[value === '' ? 'blank' : '', edits[k]?.points !== undefined ? 'dirty' : '', bad[k] ? 'bad' : ''].join(' ')}
                               value={value}
+                              placeholder={a.defaultPoints ?? undefined}
                               disabled={readOnly}
                               inputMode="decimal"
                               onFocus={(e) => {
@@ -421,6 +481,8 @@ export function GradeBookPage({ coursePeriodId }: { coursePeriodId: number }) {
         </span>
         <span style={{ color: '#757575' }}>Type 85% to enter a percent, or a letter grade. Enter moves down.</span>
       </div>
+      {editing !== null && <AssignmentDialog gradebook={gb} assignmentId={editing} onClose={() => setEditing(null)} onSaved={assignmentSaved} />}
+      {card !== null && <StudentCard studentId={card} coursePeriodId={coursePeriodId} onClose={() => setCard(null)} />}
     </Page>
   );
 }

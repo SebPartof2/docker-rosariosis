@@ -14,25 +14,26 @@ require_once 'ProgramFunctions/_makeLetterGrade.fnc.php';
 require_once 'modules/Grades/includes/FinalGrades.inc.php';
 
 /**
- * Gradebook payload for the current marking period (quarter)
+ * Gradebook payload for a quarter
  *
  * @param int $course_period_id Course period ID.
+ * @param int $mp_id            Quarter ID, 0 for the current one (UserMP()).
  *
  * @return array
  */
-function NextGradebook( $course_period_id )
+function NextGradebook( $course_period_id, $mp_id = 0 )
 {
 	$section = _nextGradebookSection( $course_period_id );
 
-	$mp_id = (int) UserMP();
+	$mp_id = NextGradebookMP( $mp_id );
 
 	$config = ProgramUserConfig( 'Gradebook' );
 
 	$letter_percent = (int) ProgramConfig( 'grades', 'GRADES_DOES_LETTER_PERCENT' );
 
-	$types = _nextGradebookTypes( $section );
+	$types = _nextGradebookTypes( $section, $mp_id );
 
-	$assignments = _nextGradebookAssignments( $section );
+	$assignments = _nextGradebookAssignments( $section, $mp_id );
 
 	$roster = NextApiRoster( DBDate(), [
 		'SELECT' => ",GREATEST(ssm.START_DATE,ss.START_DATE) AS ACTIVE_START,LEAST(ssm.END_DATE,ss.END_DATE) AS ACTIVE_END",
@@ -159,9 +160,14 @@ function NextGradebook( $course_period_id )
 			'startDate' => $mp[1]['START_DATE'],
 			'endDate' => $mp[1]['END_DATE'],
 		] : null,
+		'currentMarkingPeriodId' => (int) UserMP(),
+		'markingPeriods' => NextGradebookQuarters(),
 		'today' => DBDate(),
-		'editable' => _nextGradebookEditable(),
+		'editable' => _nextGradebookEditable( $mp_id ),
+		'canManageAssignments' => AllowUse( 'Grades/Assignments.php' ),
+		'canFinalGrades' => AllowUse( 'Grades/InputFinalGrades.php' ),
 		'weighted' => ! empty( $config['WEIGHT'] ),
+		'weightAssignments' => ! empty( $config['WEIGHT_ASSIGNMENTS'] ),
 		// RosarioSIS "Grades > Configuration": >= 0 shows percent, <= 0 shows letter.
 		'showPercent' => $letter_percent >= 0,
 		'showLetter' => $letter_percent <= 0,
@@ -185,6 +191,10 @@ function NextGradebook( $course_period_id )
 				'dueDate' => $a['DUE_DATE'],
 				'due' => $a['DUE'] === 'Y',
 				'submission' => $a['SUBMISSION'] === 'Y',
+				'allSections' => ! empty( $a['COURSE_ID'] ),
+				// Grades.php pre-fills empty grade cells with it; -1 is "*" (excused).
+				'defaultPoints' => $a['DEFAULT_POINTS'] === null ? null :
+					( (int) $a['DEFAULT_POINTS'] === -1 ? '*' : (string) (int) $a['DEFAULT_POINTS'] ),
 			];
 		}, $assignments ) ),
 		'students' => $students,
@@ -194,7 +204,7 @@ function NextGradebook( $course_period_id )
 /**
  * Save grades
  *
- * Body: { coursePeriodId, grades: [ { studentId, assignmentId, points, comment? } ] }
+ * Body: { coursePeriodId, markingPeriodId?, grades: [ { studentId, assignmentId, points, comment? } ] }
  * points: "" clears, "*" excused, "85%", a letter grade, or points.
  *
  * @param array $body Request body.
@@ -207,7 +217,9 @@ function NextGradebookSave( $body )
 
 	$section = _nextGradebookSection( $course_period_id );
 
-	if ( ! _nextGradebookEditable() )
+	$mp_id = NextGradebookMP( (int) issetVal( $body['markingPeriodId'] ) );
+
+	if ( ! _nextGradebookEditable( $mp_id ) )
 	{
 		NextApiSend( 403, [ 'error' => 'not_editable' ] );
 	}
@@ -219,7 +231,7 @@ function NextGradebookSave( $body )
 		NextApiSend( 400, [ 'error' => 'no_grades' ] );
 	}
 
-	$assignments = _nextGradebookAssignments( $section );
+	$assignments = _nextGradebookAssignments( $section, $mp_id );
 
 	// Students ever scheduled in the section (grades of dropped students stay editable).
 	$scheduled_RET = DBGet( "SELECT DISTINCT STUDENT_ID
@@ -270,7 +282,7 @@ function NextGradebookSave( $body )
 
 		if ( array_key_exists( 'comment', $entry ) )
 		{
-			$columns['COMMENT'] = trim( (string) $entry['comment'] );
+			$columns['COMMENT'] = NextApiText( $entry['comment'], 1000 );
 		}
 
 		if ( $columns )
@@ -282,7 +294,7 @@ function NextGradebookSave( $body )
 	$current_RET = DBGet( "SELECT g.STUDENT_ID,g.ASSIGNMENT_ID
 		FROM gradebook_grades g
 		JOIN gradebook_assignments a ON a.ASSIGNMENT_ID=g.ASSIGNMENT_ID
-		WHERE a.MARKING_PERIOD_ID='" . UserMP() . "'
+		WHERE a.MARKING_PERIOD_ID='" . $mp_id . "'
 		AND g.COURSE_PERIOD_ID='" . UserCoursePeriod() . "'" );
 
 	$current = [];
@@ -335,10 +347,10 @@ function NextGradebookSave( $body )
 	if ( $saved && ! empty( $config['AUTO_SAVE_FINAL_GRADES'] ) )
 	{
 		// Grades.php runs this in a background AJAX call; here the request is already an API call.
-		FinalGradesAllMPSave( UserCoursePeriod(), UserMP() );
+		FinalGradesAllMPSave( UserCoursePeriod(), $mp_id );
 	}
 
-	return NextGradebook( $course_period_id );
+	return NextGradebook( $course_period_id, $mp_id );
 }
 
 /**
@@ -445,25 +457,80 @@ function _nextGradebookSection( $course_period_id )
 }
 
 /**
- * Teacher can edit gradebook grades of the current marking period (Grades.php rule)
+ * Quarters of the school year, the grade book's marking periods
+ * (Grades.php works on the quarter picked in RosarioSIS's side menu).
+ *
+ * @return array [ { id, title, shortName, startDate, endDate } ]
+ */
+function NextGradebookQuarters()
+{
+	$quarters_RET = DBGet( "SELECT MARKING_PERIOD_ID,TITLE,SHORT_NAME,START_DATE,END_DATE
+		FROM school_marking_periods
+		WHERE MP='QTR'
+		AND SYEAR='" . UserSyear() . "'
+		AND SCHOOL_ID='" . UserSchool() . "'
+		ORDER BY START_DATE" );
+
+	return array_map( function( $mp )
+	{
+		return [
+			'id' => (int) $mp['MARKING_PERIOD_ID'],
+			'title' => $mp['TITLE'],
+			'shortName' => $mp['SHORT_NAME'],
+			'startDate' => $mp['START_DATE'],
+			'endDate' => $mp['END_DATE'],
+		];
+	}, array_values( (array) $quarters_RET ) );
+}
+
+/**
+ * Requested quarter, checked: one of this school year's quarters
+ *
+ * @param int $mp_id Quarter ID, 0 for the current one.
+ *
+ * @return int Quarter ID.
+ */
+function NextGradebookMP( $mp_id )
+{
+	if ( ! $mp_id )
+	{
+		return (int) UserMP();
+	}
+
+	foreach ( NextGradebookQuarters() as $quarter )
+	{
+		if ( $quarter['id'] === (int) $mp_id )
+		{
+			return $quarter['id'];
+		}
+	}
+
+	NextApiSend( 400, [ 'error' => 'bad_marking_period' ] );
+}
+
+/**
+ * Teacher can edit gradebook grades of the quarter (Grades.php rule)
+ *
+ * @param int $mp_id Quarter ID.
  *
  * @return bool
  */
-function _nextGradebookEditable()
+function _nextGradebookEditable( $mp_id )
 {
 	return ProgramConfig( 'grades', 'GRADES_GRADEBOOK_TEACHER_ALLOW_EDIT' )
-		|| GetCurrentMP( 'QTR', DBDate(), false ) == UserMP()
-		|| GetMP( UserMP(), 'END_DATE' ) > DBDate();
+		|| GetCurrentMP( 'QTR', DBDate(), false ) == $mp_id
+		|| GetMP( $mp_id, 'END_DATE' ) > DBDate();
 }
 
 /**
  * Assignment types (categories) of the section, by ID (Grades.php query)
  *
  * @param array $section Section row.
+ * @param int   $mp_id   Quarter ID.
  *
  * @return array
  */
-function _nextGradebookTypes( $section )
+function _nextGradebookTypes( $section, $mp_id )
 {
 	$types_RET = DBGet( "SELECT ASSIGNMENT_TYPE_ID,TITLE,FINAL_GRADE_PERCENT,COLOR
 		FROM gradebook_assignment_types gt
@@ -472,7 +539,7 @@ function _nextGradebookTypes( $section )
 				WHERE STAFF_ID='" . User( 'STAFF_ID' ) . "'
 				AND (COURSE_ID='" . (int) $section['COURSE_ID'] . "' OR COURSE_PERIOD_ID='" . UserCoursePeriod() . "')
 				AND ASSIGNMENT_TYPE_ID=gt.ASSIGNMENT_TYPE_ID
-				AND MARKING_PERIOD_ID='" . UserMP() . "'))
+				AND MARKING_PERIOD_ID='" . (int) $mp_id . "'))
 		AND COURSE_ID='" . (int) $section['COURSE_ID'] . "'
 		ORDER BY SORT_ORDER IS NULL,SORT_ORDER,TITLE" );
 
@@ -489,14 +556,15 @@ function _nextGradebookTypes( $section )
 }
 
 /**
- * Assignments of the section in the current marking period, by ID, in Grades.php order
+ * Assignments of the section in a quarter, by ID, in Grades.php order
  * DUE: assigned and due by the (sim) date, or the marking period is over.
  *
  * @param array $section Section row.
+ * @param int   $mp_id   Quarter ID.
  *
  * @return array
  */
-function _nextGradebookAssignments( $section )
+function _nextGradebookAssignments( $section, $mp_id )
 {
 	$sorting = Preferences( 'ASSIGNMENT_SORTING', 'Gradebook' );
 
@@ -506,7 +574,7 @@ function _nextGradebookAssignments( $section )
 	}
 
 	$assignments_RET = DBGet( "SELECT ga.ASSIGNMENT_ID,ga.ASSIGNMENT_TYPE_ID,ga.TITLE,ga.POINTS,ga.ASSIGNED_DATE,
-		ga.DUE_DATE,ga.SUBMISSION,
+		ga.DUE_DATE,ga.SUBMISSION,ga.COURSE_ID,ga.DEFAULT_POINTS,
 		CASE WHEN (ga.ASSIGNED_DATE IS NULL OR '" . DBDate() . "'>=ga.ASSIGNED_DATE)
 			AND (ga.DUE_DATE IS NULL OR '" . DBDate() . "'>=ga.DUE_DATE)
 			OR '" . DBDate() . "'>(SELECT END_DATE FROM school_marking_periods WHERE MARKING_PERIOD_ID=ga.MARKING_PERIOD_ID)
@@ -515,7 +583,7 @@ function _nextGradebookAssignments( $section )
 		JOIN gradebook_assignment_types gat ON gat.ASSIGNMENT_TYPE_ID=ga.ASSIGNMENT_TYPE_ID
 		WHERE ga.STAFF_ID='" . User( 'STAFF_ID' ) . "'
 		AND (ga.COURSE_ID='" . (int) $section['COURSE_ID'] . "' OR ga.COURSE_PERIOD_ID='" . UserCoursePeriod() . "')
-		AND ga.MARKING_PERIOD_ID='" . UserMP() . "'
+		AND ga.MARKING_PERIOD_ID='" . (int) $mp_id . "'
 		ORDER BY ga." . DBEscapeIdentifier( $sorting ) . ",ga.ASSIGNMENT_ID,ga.TITLE" );
 
 	$assignments = [];

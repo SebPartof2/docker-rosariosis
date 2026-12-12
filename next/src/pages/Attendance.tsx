@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type Attendance, type AttendanceCode, type AttendanceStudent, type TcSection } from '../api';
 import { Page, useSession } from '../App';
+import { StudentCard } from '../components/StudentCard';
 import { byLastName, dayMdy, lastFirst } from '../format';
 import { navigate, setUnsaved } from '../router';
 
@@ -73,6 +74,7 @@ export function AttendancePage({
   const [comments, setComments] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [card, setCard] = useState<number | null>(null);
 
   function apply(d: Attendance) {
     setData(d);
@@ -317,7 +319,9 @@ export function AttendancePage({
                         <tr key={s.studentId}>
                           <th scope="row">
                             <span className="gl">{s.grade}</span>
-                            {name}
+                            <button className="stu" onClick={() => setCard(s.studentId)}>
+                              {name}
+                            </button>
                           </th>
                           <td style={{ textAlign: 'center' }}>
                             <CodeButtons
@@ -369,7 +373,9 @@ export function AttendancePage({
                       <div className="row">
                         <span className="nm">
                           <span className="gl">{s.grade}</span>
-                          {name}
+                          <button className="stu" onClick={() => setCard(s.studentId)}>
+                            {name}
+                          </button>
                         </span>
                         <CodeButtons
                           codes={data.codes}
@@ -421,6 +427,7 @@ export function AttendancePage({
           )}
         </div>
       )}
+      {card !== null && <StudentCard studentId={card} coursePeriodId={coursePeriodId} onClose={() => setCard(null)} />}
     </Page>
   );
 }

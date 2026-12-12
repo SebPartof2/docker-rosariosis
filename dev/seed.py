@@ -40,7 +40,7 @@ sql('BEGIN;')
 
 # School, teacher, sim date ------------------------------------------------
 sql(f"UPDATE schools SET title='Lincoln High School', address='1200 Lincoln Ave', city='Fairbanks', state='AK', zipcode='99701', principal='Dr. Renee Calloway' WHERE id={SCHOOL} AND syear={SYEAR};")
-sql(f"UPDATE staff SET first_name='Dana', last_name='Whitaker', middle_name=NULL WHERE staff_id={TEACHER};")
+sql(f"UPDATE staff SET first_name='Dana', last_name='Whitaker', middle_name=NULL, title='Ms.', email='dwhitaker@lincoln.example' WHERE staff_id={TEACHER};")
 sql("DELETE FROM config WHERE school_id=0 AND title='SIM_DATE';")
 ins('config', ['school_id', 'title', 'config_value'], [(0, 'SIM_DATE', SIM_DATE.isoformat())])
 
@@ -234,6 +234,29 @@ ins('attendance_completed', ['staff_id', 'school_date', 'period_id', 'table_name
 # A portal note for the bell.
 sql(f"""INSERT INTO portal_notes (school_id, syear, title, content, sort_order, published_user, start_date, end_date, published_profiles)
 VALUES ({SCHOOL}, {SYEAR}, 'Q3 grades due 03/12', 'Final Q3 grades must be entered by Friday 03/12 at 3:00 PM.', 1, 1, '{SIM_DATE - dt.timedelta(3)}', '2027-03-12', ',teacher,');""")
+
+# Families of the teacher's first 24 students: a home address and phone, two contacts.
+# Own random generator: the data above stays the same as before.
+frnd = random.Random(99)
+MOMS = ['Maria', 'Jennifer', 'Aisha', 'Linda', 'Priya', 'Rachel', 'Elena', 'Grace', 'Nadia', 'Sarah']
+DADS = ['James', 'Robert', 'Omar', 'David', 'Raj', 'Michael', 'Luis', 'Daniel', 'Samuel', 'Kevin']
+person_id, address_id = 1, 1
+for s_id, g, last, first, middle in students[:24]:
+    phone = f'(907) 555-{frnd.randint(1000, 9999)}'
+    ins('address', ['address_id', 'house_no', 'street', 'city', 'state', 'zipcode', 'phone'],
+        [(address_id, frnd.randint(100, 4999), frnd.choice(['Birch St', 'Cushman St', 'Airport Way', 'Gaffney Rd', 'Noble St']), 'Fairbanks', 'AK', '99701', phone)])
+    ins('students_join_address', ['student_id', 'address_id', 'residence', 'mailing'], [(s_id, address_id, 'Y', 'Y')])
+    for relation, names in (('Mother', MOMS), ('Father', DADS)):
+        ins('people', ['person_id', 'last_name', 'first_name'], [(person_id, last, frnd.choice(names))])
+        ins('students_join_people', ['student_id', 'person_id', 'address_id', 'custody', 'emergency', 'student_relation'],
+            [(s_id, person_id, address_id, 'Y', 'Y', relation)])
+        ins('people_join_contacts', ['person_id', 'title', 'value'],
+            [(person_id, 'Cell Phone', f'(907) 555-{frnd.randint(1000, 9999)}'),
+             (person_id, 'Email', f'{relation.lower()}.{last.lower()}@mail.example')])
+        person_id += 1
+    address_id += 1
+sql(f"SELECT setval('people_person_id_seq', {person_id - 1});")
+sql(f"SELECT setval('address_address_id_seq', {address_id - 1});")
 
 # Activate the Next plugin (its API answers only when active).
 sql("""UPDATE config SET config_value = 'a:3:{s:23:"Content_Security_Policy";b:1;s:6:"Moodle";b:0;s:4:"Next";b:1;}'

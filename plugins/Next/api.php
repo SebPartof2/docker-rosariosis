@@ -11,9 +11,15 @@
  * GET  api.php?action=teaching-center&date=YYYY-MM-DD
  * GET  api.php?action=attendance&cp=ID&date=YYYY-MM-DD[&period=ID][&category=ID]
  * POST api.php?action=attendance        { coursePeriodId, date, periodId, categoryId, entries }
- * GET  api.php?action=gradebook&cp=ID
- * POST api.php?action=gradebook         { coursePeriodId, grades }
+ * GET  api.php?action=gradebook&cp=ID[&mp=ID]
+ * POST api.php?action=gradebook         { coursePeriodId, markingPeriodId, grades }
+ * GET  api.php?action=assignment&cp=ID&mp=ID&id=ID
+ * POST api.php?action=assignment        { coursePeriodId, markingPeriodId, id, title, ... }
+ * POST api.php?action=assignment-delete { coursePeriodId, markingPeriodId, id }
+ * GET  api.php?action=final-grades&cp=ID[&mp=ID]
+ * POST api.php?action=final-grades      { coursePeriodId, markingPeriodId, grades }
  * GET  api.php?action=roster&cp=ID
+ * GET  api.php?action=student&id=ID[&cp=ID]
  * GET  api.php?action=sections
  *
  * Writes (POST) must send the X-CSRF-Token header returned by action=session.
@@ -139,7 +145,7 @@ switch ( $method . ' ' . $action )
 		require_once __DIR__ . '/includes/Section.fnc.php';
 		require_once __DIR__ . '/includes/Gradebook.fnc.php';
 
-		NextApiSend( 200, NextGradebook( NextApiIntParam( 'cp' ) ) );
+		NextApiSend( 200, NextGradebook( NextApiIntParam( 'cp' ), NextApiIntParam( 'mp' ) ) );
 
 	case 'POST gradebook':
 
@@ -147,6 +153,55 @@ switch ( $method . ' ' . $action )
 		require_once __DIR__ . '/includes/Gradebook.fnc.php';
 
 		NextApiSend( 200, NextGradebookSave( NextApiJsonBody() ) );
+
+	case 'GET assignment':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/Assignments.fnc.php';
+
+		NextApiSend( 200, NextAssignment(
+			NextApiIntParam( 'cp' ),
+			NextApiIntParam( 'mp' ),
+			NextApiIntParam( 'id' )
+		) );
+
+	case 'POST assignment':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/Assignments.fnc.php';
+
+		NextApiSend( 200, NextAssignmentSave( NextApiJsonBody() ) );
+
+	case 'POST assignment-delete':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/Assignments.fnc.php';
+
+		NextApiSend( 200, NextAssignmentDelete( NextApiJsonBody() ) );
+
+	case 'GET final-grades':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/FinalGrades.fnc.php';
+
+		NextApiSend( 200, NextFinalGrades( NextApiIntParam( 'cp' ), NextApiIntParam( 'mp' ) ) );
+
+	case 'POST final-grades':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/FinalGrades.fnc.php';
+
+		NextApiSend( 200, NextFinalGradesSave( NextApiJsonBody() ) );
+
+	case 'GET student':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Student.fnc.php';
+
+		NextApiSend( 200, NextStudent( NextApiIntParam( 'id' ), NextApiIntParam( 'cp' ) ) );
 
 	case 'GET roster':
 

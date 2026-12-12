@@ -181,7 +181,7 @@ function NextApiSession()
 			'staffId' => (int) User( 'STAFF_ID' ),
 			'name' => User( 'NAME' ),
 			'profile' => User( 'PROFILE' ),
-		],
+		] + NextApiProfile(),
 		'school' => $school ? [
 			'id' => (int) $school[1]['ID'],
 			'title' => $school[1]['TITLE'],
@@ -198,67 +198,51 @@ function NextApiSession()
 		// DBDate() is the sim date when one is set.
 		'today' => DBDate(),
 		'csrfToken' => $_SESSION['token'],
-		'menu' => NextApiMenu(),
 	];
 }
 
 /**
- * The teacher's RosarioSIS menu: modules and the programs they may use
- * Built by RosarioSIS's own Menu.php (active modules, profile, permissions).
- * Next links these programs to the classic screens.
+ * Profile of the logged in user, for the header
+ * Same photo as Users > User Info (this year's folder, else last year's under the rollover ID).
  *
- * @return array [ { id, title, items: [ { program, title } | { section } ] } ]
+ * @return array
  */
-function NextApiMenu()
+function NextApiProfile()
 {
-	global $_ROSARIO, $RosarioModules;
+	global $UserPicturesPath;
 
-	require 'Menu.php';
+	$staff = DBGet( "SELECT STAFF_ID,TITLE,FIRST_NAME,LAST_NAME,MIDDLE_NAME,NAME_SUFFIX,USERNAME,EMAIL,
+		LAST_LOGIN,ROLLOVER_ID,
+		(SELECT TITLE FROM user_profiles WHERE ID=staff.PROFILE_ID) AS PROFILE_TITLE
+		FROM staff
+		WHERE STAFF_ID='" . User( 'STAFF_ID' ) . "'" );
 
-	$menu = [];
+	$staff = $staff[1];
 
-	foreach ( (array) $_ROSARIO['Menu'] as $module => $programs )
+	$photos = glob( $UserPicturesPath . UserSyear() . '/' . (int) $staff['STAFF_ID'] . '.*jpg' ) ?: [];
+
+	if ( ! $photos && $staff['ROLLOVER_ID'] )
 	{
-		$items = [];
-
-		foreach ( (array) $programs as $program => $title )
-		{
-			if ( $program === 'title' || $program === 'default' )
-			{
-				continue;
-			}
-
-			$title = trim( html_entity_decode( strip_tags( (string) $title ), ENT_QUOTES, 'UTF-8' ) );
-
-			if ( is_numeric( $program ) )
-			{
-				// Section heading.
-				$items[] = [ 'section' => $title ];
-
-				continue;
-			}
-
-			$items[] = [ 'program' => $program, 'title' => $title ];
-		}
-
-		// Drop headings with no program below them.
-		$items = array_values( array_filter( $items, function( $item, $i ) use ( $items )
-		{
-			return ! isset( $item['section'] )
-				|| ( isset( $items[ $i + 1 ] ) && ! isset( $items[ $i + 1 ]['section'] ) );
-		}, ARRAY_FILTER_USE_BOTH ) );
-
-		if ( ! $items )
-		{
-			continue;
-		}
-
-		$menu[] = [
-			'id' => $module,
-			'title' => trim( html_entity_decode( strip_tags( (string) issetVal( $programs['title'], $module ) ), ENT_QUOTES, 'UTF-8' ) ),
-			'items' => $items,
-		];
+		$photos = glob( $UserPicturesPath . ( UserSyear() - 1 ) . '/' . (int) $staff['ROLLOVER_ID'] . '.*jpg' ) ?: [];
 	}
 
-	return $menu;
+	$photo = end( $photos );
+
+	$sections = (int) DBGetOne( "SELECT COUNT(1)
+		FROM course_periods
+		WHERE SYEAR='" . UserSyear() . "'
+		AND SCHOOL_ID='" . UserSchool() . "'
+		AND (TEACHER_ID='" . (int) $staff['STAFF_ID'] . "' OR SECONDARY_TEACHER_ID='" . (int) $staff['STAFF_ID'] . "')" );
+
+	return [
+		'title' => $staff['TITLE'],
+		'firstName' => $staff['FIRST_NAME'],
+		'lastName' => $staff['LAST_NAME'],
+		'username' => $staff['USERNAME'],
+		'email' => $staff['EMAIL'],
+		'profileTitle' => $staff['PROFILE_TITLE'] ? ParseMLField( $staff['PROFILE_TITLE'] ) : null,
+		'photo' => $photo ? '/' . ltrim( $photo, './' ) : null,
+		'lastLogin' => $staff['LAST_LOGIN'],
+		'sections' => $sections,
+	];
 }

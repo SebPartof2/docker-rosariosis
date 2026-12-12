@@ -3,21 +3,34 @@
 
 const API = '/plugins/Next/api.php';
 
-export type MenuItem = { program: string; title: string } | { section: string };
-export interface MenuModule {
-  id: string;
-  title: string;
-  items: MenuItem[];
-}
-
 export interface Session {
-  user: { staffId: number; name: string; profile: string };
+  user: {
+    staffId: number;
+    name: string;
+    profile: string;
+    title: string | null;
+    firstName: string;
+    lastName: string;
+    username: string;
+    email: string | null;
+    profileTitle: string | null;
+    photo: string | null;
+    lastLogin: string | null;
+    sections: number;
+  };
   school: { id: number; title: string; shortName: string | null } | null;
   syear: number;
   markingPeriod: { id: number; title: string; shortName: string; startDate: string; endDate: string } | null;
   today: string;
   csrfToken: string;
-  menu: MenuModule[];
+}
+
+export interface MarkingPeriod {
+  id: number;
+  title: string;
+  shortName: string;
+  startDate: string;
+  endDate: string;
 }
 
 export interface TcSection {
@@ -125,26 +138,129 @@ export interface GbStudent {
   grades: Record<string, GbGrade>;
 }
 
+export interface GbAssignment {
+  id: number;
+  typeId: number;
+  title: string;
+  points: number;
+  assignedDate: string | null;
+  dueDate: string | null;
+  due: boolean;
+  submission: boolean;
+  allSections: boolean;
+  defaultPoints: string | null;
+}
+
 export interface Gradebook {
   section: SectionInfo;
-  markingPeriod: { id: number; title: string; shortName: string; startDate: string; endDate: string } | null;
+  markingPeriod: MarkingPeriod | null;
+  currentMarkingPeriodId: number;
+  markingPeriods: MarkingPeriod[];
   today: string;
   editable: boolean;
+  canManageAssignments: boolean;
+  canFinalGrades: boolean;
   weighted: boolean;
+  weightAssignments: boolean;
   showPercent: boolean;
   showLetter: boolean;
   types: { id: number; title: string; color: string | null; percent: number | null }[];
-  assignments: {
-    id: number;
-    typeId: number;
-    title: string;
-    points: number;
-    assignedDate: string | null;
-    dueDate: string | null;
-    due: boolean;
-    submission: boolean;
-  }[];
+  assignments: GbAssignment[];
   students: GbStudent[];
+}
+
+export interface AssignmentDetail {
+  id: number;
+  typeId: number;
+  title: string;
+  points: number;
+  defaultPoints: string;
+  weight: number | null;
+  description: string;
+  assignedDate: string | null;
+  dueDate: string | null;
+  allSections: boolean;
+  submission: boolean;
+  hasFile: boolean;
+  grades: number;
+}
+
+export interface AssignmentInput {
+  coursePeriodId: number;
+  markingPeriodId: number;
+  id: number;
+  typeId?: number;
+  newType?: { title: string; percent: string };
+  title: string;
+  points: string;
+  defaultPoints: string;
+  weight?: string;
+  description?: string;
+  assignedDate: string;
+  dueDate: string;
+  allSections?: boolean;
+  submission: boolean;
+}
+
+export interface FinalGradesStudent {
+  studentId: number;
+  name: string;
+  lastName: string;
+  firstName: string;
+  grade: string | null;
+  gradeId: number | null;
+  percent: number | null;
+  comment: string;
+  calculated: { gradeId: number; percent: number | null } | null;
+}
+
+export interface FinalGradesPeriod extends MarkingPeriod {
+  type: 'QTR' | 'SEM' | 'FY' | 'PRO';
+  postStart: string | null;
+  postEnd: string | null;
+}
+
+export interface FinalGrades {
+  section: SectionInfo;
+  markingPeriod: FinalGradesPeriod;
+  markingPeriods: FinalGradesPeriod[];
+  editable: boolean;
+  completed: boolean;
+  showPercent: boolean;
+  showLetter: boolean;
+  grades: { id: number; title: string; gpa: number | null; comment: string | null }[];
+  students: FinalGradesStudent[];
+}
+
+export interface StudentCard {
+  studentId: number;
+  name: string;
+  firstName: string;
+  lastName: string;
+  gradeLevel: string | null;
+  grade: string | null;
+  photo: string | null;
+  enrolled: { start: string | null; end: string | null } | null;
+  schedule: { coursePeriodId: number; period: string | null; courseTitle: string; sectionCode: string; room: string | null; teacher: string }[];
+  contacts:
+    | {
+        name: string;
+        relation: string | null;
+        custody: boolean;
+        emergency: boolean;
+        homePhone: string | null;
+        details: { title: string; value: string }[];
+      }[]
+    | null;
+  section: {
+    coursePeriodId: number;
+    courseTitle: string;
+    sectionCode: string;
+    attendance: { shortName: string; title: string; stateCode: string; count: number }[];
+    gradebook: { percent: number | null; letter: string | null } | null;
+    missing: number;
+  } | null;
+  classicUrl: string;
 }
 
 export interface Roster {
@@ -205,11 +321,23 @@ export const api = {
     categoryId: number;
     entries: { studentId: number; codeId: number; comment: string }[];
   }) => request<Attendance>('POST', 'attendance', {}, body),
-  gradebook: (cp: number) => request<Gradebook>('GET', 'gradebook', { cp }),
+  gradebook: (cp: number, mp?: number) => request<Gradebook>('GET', 'gradebook', { cp, mp }),
   saveGrades: (body: {
     coursePeriodId: number;
+    markingPeriodId: number;
     grades: { studentId: number; assignmentId: number; points?: string; comment?: string }[];
   }) => request<Gradebook>('POST', 'gradebook', {}, body),
+  assignment: (cp: number, mp: number, id: number) => request<{ assignment: AssignmentDetail }>('GET', 'assignment', { cp, mp, id }),
+  saveAssignment: (body: AssignmentInput) => request<{ assignmentId: number; gradebook: Gradebook }>('POST', 'assignment', {}, body),
+  deleteAssignment: (body: { coursePeriodId: number; markingPeriodId: number; id: number }) =>
+    request<Gradebook>('POST', 'assignment-delete', {}, body),
+  finalGrades: (cp: number, mp?: number) => request<FinalGrades>('GET', 'final-grades', { cp, mp }),
+  saveFinalGrades: (body: {
+    coursePeriodId: number;
+    markingPeriodId: number;
+    grades: { studentId: number; gradeId?: number | null; percent?: string; comment?: string }[];
+  }) => request<FinalGrades>('POST', 'final-grades', {}, body),
+  student: (id: number, cp?: number) => request<StudentCard>('GET', 'student', { id, cp }),
   roster: (cp: number) => request<Roster>('GET', 'roster', { cp }),
 };
 

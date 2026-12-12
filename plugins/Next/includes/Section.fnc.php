@@ -91,6 +91,31 @@ function NextApiJsonBody()
 }
 
 /**
+ * Text from the JSON body, ready for SQL, as RosarioSIS treats $_REQUEST
+ *
+ * RosarioSIS runs every request value through strip_tags() and DBEscapeString()
+ * (Warehouse.php), and DBInsert() / DBUpdate() expect escaped values. A JSON
+ * body skips that: every text value sent by Next must go through here.
+ * Cut to length before escaping, so an escape sequence is never split.
+ *
+ * @param mixed $value Value.
+ * @param int   $max   Maximum length (characters), 0 for none.
+ *
+ * @return string Escaped text.
+ */
+function NextApiText( $value, $max = 0 )
+{
+	$text = trim( strip_tags( is_scalar( $value ) ? (string) $value : '' ) );
+
+	if ( $max )
+	{
+		$text = mb_substr( $text, 0, $max );
+	}
+
+	return DBEscapeString( $text );
+}
+
+/**
  * Roster: students of the current course period on a date, as RosarioSIS lists them
  *
  * @param string $date  ISO date.
