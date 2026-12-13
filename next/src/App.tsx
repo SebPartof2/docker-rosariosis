@@ -12,6 +12,8 @@ import { MasterSchedulePage } from './pages/MasterSchedule';
 import { ConnectorsPage } from './pages/Connectors';
 import { StudentProfilePage, StudentSearchPage } from './pages/Students';
 import { OnTrackPage } from './pages/OnTrack';
+import { PlanEditorPage, PlanLoadPage, PlansPage } from './pages/Planning';
+import { TeacherRulesPage } from './pages/TeacherRules';
 import { Avatar } from './components/StudentCard';
 import { loadZxcvbn } from './zxcvbn';
 
@@ -424,6 +426,7 @@ const ADMIN_NAV = [
   { page: '', title: 'Master Schedule' },
   { page: 'students', title: 'Students' },
   { page: 'on-track', title: 'On Track' },
+  { page: 'planning', title: 'Section Planning' },
 ] as const;
 
 const CONNECTORS_NAV = { page: 'connectors', title: 'Claude Connectors' } as const;
@@ -519,7 +522,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const [page, id] = route.path;
   const cp = Number(id);
-  if (cp && page !== 'students') lastSection = cp;
+  if (cp && page !== 'students' && page !== 'planning') lastSection = cp;
 
   let content: ReactNode;
   if (page === 'connectors' && session.mcp) content = <ConnectorsPage />;
@@ -540,6 +543,23 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         inactive={route.query.get('inactive') === '1'}
       />
     );
+  else if (session.user.profile === 'admin' && page === 'planning')
+    content =
+      id === 'requirements' ? (
+        <TeacherRulesPage />
+      ) : cp && route.path[2] === 'load' ? (
+        <PlanLoadPage key={cp} planId={cp} />
+      ) : cp && !route.path[2] ? (
+        <PlanEditorPage key={cp} planId={cp} view={route.query.get('view') ?? undefined} term={Number(route.query.get('term')) || undefined} />
+      ) : !id ? (
+        <PlansPage />
+      ) : (
+        <Page title="Not found" area="Scheduling">
+          <div className="panel empty">
+            This page does not exist. <a href={href('/planning')}>Go to Section Planning</a>
+          </div>
+        </Page>
+      );
   else if (session.user.profile === 'admin' && page === 'on-track')
     content = (
       <OnTrackPage

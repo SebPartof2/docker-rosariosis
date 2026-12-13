@@ -35,6 +35,23 @@
  * GET  api.php?action=student-course&id=ID&cp=ID[&mp=ID]
  * GET  api.php?action=on-track[&grade=ID][&mp=ID]
  *
+ * Admins, section planning (load plans, teacher requirements, one-off sections):
+ * GET  api.php?action=plans
+ * POST api.php?action=plan-create       { title, notes }
+ * POST api.php?action=plan-rename       { id, title, notes }
+ * POST api.php?action=plan-delete       { id, token }
+ * GET  api.php?action=plan&id=ID[&token=LOCK]
+ * POST api.php?action=plan-lock         { id, token, takeover }
+ * POST api.php?action=plan-heartbeat    { id, token }
+ * POST api.php?action=plan-unlock       { id, token }
+ * POST api.php?action=plan-sections     { id, token, ops }
+ * GET  api.php?action=plan-preview&id=ID[&token=LOCK]
+ * POST api.php?action=plan-load         { id, token }
+ * GET  api.php?action=teacher-rules
+ * POST api.php?action=teacher-rules     { staffId, minSections, ..., remove }
+ * GET  api.php?action=section-options
+ * POST api.php?action=section-create    { courseId, termId, periodId, teacherId }
+ *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
  *
@@ -118,7 +135,9 @@ $action = isset( $_GET['action'] ) ? (string) $_GET['action'] : '';
 require_once __DIR__ . '/includes/FirstLogin.fnc.php';
 
 // Admin actions; every other action except session and first-login is for teachers.
-$admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course', 'on-track' ];
+$admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course', 'on-track',
+	'plans', 'plan-create', 'plan-rename', 'plan-delete', 'plan', 'plan-lock', 'plan-heartbeat', 'plan-unlock', 'plan-sections',
+	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -346,6 +365,47 @@ switch ( $method . ' ' . $action )
 		require_once __DIR__ . '/includes/OnTrack.fnc.php';
 
 		NextApiSend( 200, NextOnTrack( NextApiIntParam( 'grade' ), NextApiIntParam( 'mp' ) ) );
+
+	case 'GET plans':
+	case 'POST plan-create':
+	case 'POST plan-rename':
+	case 'POST plan-delete':
+	case 'GET plan':
+	case 'POST plan-lock':
+	case 'POST plan-heartbeat':
+	case 'POST plan-unlock':
+	case 'POST plan-sections':
+	case 'GET plan-preview':
+	case 'POST plan-load':
+	case 'GET teacher-rules':
+	case 'POST teacher-rules':
+	case 'GET section-options':
+	case 'POST section-create':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/MasterSchedule.fnc.php';
+		require_once __DIR__ . '/includes/Planning.fnc.php';
+
+		$token = isset( $_GET['token'] ) && is_string( $_GET['token'] ) ? $_GET['token'] : '';
+
+		switch ( $method . ' ' . $action )
+		{
+			case 'GET plans': NextApiSend( 200, NextPlans() );
+			case 'POST plan-create': NextApiSend( 200, NextPlanCreate( NextApiJsonBody() ) );
+			case 'POST plan-rename': NextApiSend( 200, NextPlanRename( NextApiJsonBody() ) );
+			case 'POST plan-delete': NextApiSend( 200, NextPlanDelete( NextApiJsonBody() ) );
+			case 'GET plan': NextApiSend( 200, NextPlan( NextApiIntParam( 'id' ), $token ) );
+			case 'POST plan-lock': NextApiSend( 200, NextPlanLock( NextApiJsonBody() ) );
+			case 'POST plan-heartbeat': NextApiSend( 200, NextPlanHeartbeat( NextApiJsonBody() ) );
+			case 'POST plan-unlock': NextApiSend( 200, NextPlanUnlock( NextApiJsonBody() ) );
+			case 'POST plan-sections': NextApiSend( 200, NextPlanSectionsApply( NextApiJsonBody() ) );
+			case 'GET plan-preview': NextApiSend( 200, NextPlanLoadPreview( NextApiIntParam( 'id' ), $token ) );
+			case 'POST plan-load': NextApiSend( 200, NextPlanLoad( NextApiJsonBody() ) );
+			case 'GET teacher-rules': NextApiSend( 200, NextTeacherRulesPage() );
+			case 'POST teacher-rules': NextApiSend( 200, NextTeacherRulesSave( NextApiJsonBody() ) );
+			case 'GET section-options': NextApiSend( 200, NextSectionOptions() );
+			case 'POST section-create': NextApiSend( 200, NextSectionCreate( NextApiJsonBody() ) );
+		}
 
 	default:
 

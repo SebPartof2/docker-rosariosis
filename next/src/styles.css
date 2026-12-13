@@ -606,3 +606,90 @@ table.list.ot-courses tr.clickable:hover td { background: #f7f7f7; }
   table.list.ot-tbl td { padding: 7px 6px; }
   .th-sort { padding: 10px 6px; }
 }
+
+/* ---------- Section planning (admin) ---------- */
+.grow { flex: 1; }
+.pl-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pl-intro p { margin: 4px 0 0; max-width: 760px; }
+.pl-intro-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pl-hdr { padding: 10px 16px; background: #f5f5f5; border-bottom: 1px solid #d6d6d6; font-weight: 700; font-size: 15px; }
+.pl-hdr .muted { font-weight: 400; font-size: 13px; }
+table.list.pl-tbl td { vertical-align: top; }
+.pl-notes { font-size: 13px; margin-top: 2px; white-space: pre-line; }
+.pl-acts { white-space: nowrap; text-align: right; }
+.pl-acts > * + * { margin-left: 12px; }
+.pl-locked { display: inline-flex; align-items: center; gap: 6px; color: #8a4b00; font-weight: 500; }
+.pl-locked::before { content: ''; width: 8px; height: 8px; border-radius: 4px; background: #e08a00; }
+.pl-lock { gap: 12px; }
+.pl-back { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; }
+.pl-bar { margin-bottom: 12px; padding: 12px 16px; }
+.pl-bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pl-bar-info { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+.pl-bar-info .pl-bad, .pl-bar-info .pl-bad b { color: #c62828; }
+.pl-find { width: 220px; }
+.pl-n { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #e0e0e0; color: var(--ink); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.pl-n.bad { background: #c62828; color: #fff; }
+.seg button[aria-pressed='true'] .pl-n { background: #fff; color: var(--link); }
+.seg button[aria-pressed='true'] .pl-n.bad { background: #fff; color: #c62828; }
+.pl-grid-wrap { overflow: hidden; }
+.pl-grid-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #e0e0e0; font-size: 13px; }
+table.ms.pl-grid tbody td.pl-cell { cursor: copy; }
+table.ms.pl-grid tbody td.pl-cell:empty:hover { background: #f3f8fd; box-shadow: inset 0 0 0 1px #a9c8ea; }
+table.ms.pl-grid td.pl-over { background: #e3effb !important; box-shadow: inset 0 0 0 2px var(--link); }
+table.ms.pl-grid td.pl-unavail { background: repeating-linear-gradient(135deg, #fafafa 0 6px, #eeeeee 6px 12px); }
+table.ms.pl-grid th.pl-noper, table.ms.pl-grid tr td:last-child { background-color: #fbfbfb; }
+table.ms.pl-grid tr.pl-unassigned th, table.ms.pl-grid tr.pl-unassigned td { background: #fffaf0; border-bottom: 2px solid #e6d3a8; }
+.pl-chip { cursor: grab; }
+.pl-chip:active { cursor: grabbing; }
+.pl-chip.pl-warn { box-shadow: inset 0 0 0 1px #f0b46a; }
+.pl-chip.pl-hl { outline: 3px solid #f5b400; outline-offset: -1px; }
+.pl-tag-warn { background: #fff0d9 !important; color: #8a4b00 !important; }
+.pl-flag { color: #a15c00; font-weight: 700; }
+table.list.pl-courses td { padding: 7px 12px; vertical-align: middle; }
+table.list.pl-courses th { padding: 8px 12px; }
+table.list.pl-courses tr.pl-subj td { background: #f5f5f5; font-weight: 700; font-size: 13px; color: var(--ink-2); padding: 6px 12px; }
+table.list.pl-courses tr.clickable:hover td, table.list.pl-courses tr.open td { background: #f3f8fd; }
+.pl-course { display: inline-flex; align-items: center; gap: 6px; }
+table.list.pl-courses tr.pl-sub-row > td { padding: 4px 12px 14px 40px; background: #f3f8fd; }
+table.list.pl-sub { background: #fff; border: 1px solid #d6d6d6; }
+table.list.pl-sub td { padding: 4px 8px; }
+table.list.pl-sub .select select { height: 32px; font-size: 14px; }
+.pl-checks { display: grid; gap: 12px; }
+.pl-check-grp { padding: 10px 16px; border-bottom: 1px solid #eee; }
+.pl-check-grp:last-child { border-bottom: 0; }
+.pl-check-grp h3 { margin: 0 0 6px; font-size: 14px; }
+.pl-check-grp.bad h3 { color: #c62828; }
+.pl-check-grp ul { margin: 0; padding: 0; list-style: none; }
+.pl-check-grp li { padding: 5px 0; border-top: 1px solid #f2f2f2; font-size: 14px; }
+.pl-check-grp li:first-child { border-top: 0; }
+.pl-issue { display: flex; gap: 12px; align-items: baseline; }
+.pl-students { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.pl-students summary { cursor: pointer; color: var(--link); }
+.pl-form { margin: 14px 0; }
+.pl-issue-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.pl-issue-list li.bad { color: #c62828; }
+.pl-blockers ul { margin: 6px 0; padding-left: 20px; }
+table.list.pl-what { max-width: 760px; margin-top: 12px; }
+table.list.pl-what td { padding: 6px 10px; }
+table.list.pl-what td.num { width: 60px; font-size: 16px; }
+table.list.pl-what b.low { color: #c62828; }
+.pl-after { margin: 10px 0 0; font-size: 13px; }
+.pl-load-body { padding: 12px 16px 16px; }
+.pl-load-body h3 { margin: 12px 0 6px; font-size: 15px; }
+.pl-prev { margin-bottom: 14px; }
+.pl-prev h3 { margin: 6px 0; font-size: 15px; }
+table.list.pl-rules td { padding: 8px 12px; }
+table.list.pl-rules tr.pl-default td { background: #f7f9fc; border-bottom: 2px solid #cfdceb; }
+.pl-checks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
+.pl-courses-pick { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); max-height: 260px; overflow: auto; border: 1px solid #e0e0e0; border-radius: 4px; padding: 8px; }
+.pl-courses-pick .hint { margin-top: 4px; font-weight: 700; }
+.ms-new { justify-content: flex-end; align-self: flex-end; }
+table.ms tbody td.ms-empty { cursor: copy; }
+table.ms tbody td.ms-empty:hover { background: #f3f8fd; box-shadow: inset 0 0 0 1px #a9c8ea; }
+table.ms tbody td.ms-empty:hover::after { content: '+ New section'; color: var(--link); font-size: 12px; font-weight: 700; }
+@media (max-width: 760px) {
+  .pl-find { width: 100%; }
+  .pl-acts { white-space: normal; }
+  table.list.pl-tbl th:nth-child(4), table.list.pl-tbl td:nth-child(4) { display: none; }
+}
+.pl-form .select select, #pladd .select select, #newsec .select select { width: 100%; }

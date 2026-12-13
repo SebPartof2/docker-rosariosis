@@ -449,6 +449,163 @@ export interface MasterSection {
   classicUrl: string;
 }
 
+// Admin: section planning -------------------------------------------------------
+
+export interface PlanLock {
+  staffId: number;
+  name: string;
+  at: string;
+  /** This editor (lock token) holds it. */
+  mine: boolean;
+}
+
+export interface PlanSummary {
+  id: number;
+  title: string;
+  notes: string;
+  status: 'draft' | 'loaded';
+  sections: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  loadedBy: string | null;
+  loadedAt: string | null;
+  loadSummary: { create: number; update: number; delete: number; kept: number; renamed: number } | null;
+  lock: PlanLock | null;
+}
+
+export interface CourseExpressStatus {
+  active: boolean;
+  defaultsSet: boolean;
+  problems: string[];
+}
+
+export interface PlanCourseSettings {
+  seats: number | null;
+  days: string;
+  attendance: boolean;
+  gradeScale: string | null;
+  calendar: string | null;
+  classRank: boolean;
+  honorRoll: boolean;
+  /** Course Express override sets applied. */
+  sets: string[];
+  problems: string[];
+}
+
+export interface PlanCourse {
+  courseId: number;
+  title: string;
+  shortName: string;
+  subjectId: number;
+  credits: number | null;
+  requests: number;
+  liveSections: number;
+  settings: PlanCourseSettings;
+}
+
+export interface PlanTeacher {
+  staffId: number;
+  title: string | null;
+  firstName: string;
+  lastName: string;
+}
+
+export interface PlanSection {
+  id: number;
+  courseId: number;
+  termId: number;
+  periodId: number | null;
+  teacherId: number | null;
+  deleted?: boolean;
+}
+
+export interface PlanRequestStudent {
+  studentId: number;
+  name: string;
+  grade: string;
+  courses: number[];
+}
+
+export interface TeacherRule {
+  minSections: number | null;
+  maxSections: number | null;
+  minFree: number | null;
+  maxConsecutive: number | null;
+  unavailablePeriods: number[] | null;
+  subjects: number[] | null;
+  exclusiveCourses: number[] | null;
+}
+
+export interface TeacherRules {
+  defaults: TeacherRule;
+  teachers: Record<string, TeacherRule>;
+}
+
+export interface PlanData {
+  plan: PlanSummary;
+  canEdit: boolean;
+  courseExpress: CourseExpressStatus;
+  terms: MsTerm[];
+  periods: MsPeriod[];
+  subjects: { subjectId: number; title: string }[];
+  teachers: PlanTeacher[];
+  courses: PlanCourse[];
+  sections: PlanSection[];
+  requests: PlanRequestStudent[];
+  rules: TeacherRules;
+}
+
+export type PlanOp =
+  | { op: 'create'; key: string; courseId: number; termId: number; periodId: number | null; teacherId: number | null }
+  | { op: 'update'; sectionId: number; courseId?: number; termId?: number; periodId?: number | null; teacherId?: number | null }
+  | { op: 'delete' | 'restore'; sectionId: number };
+
+export interface PlanPreviewSection {
+  coursePeriodId?: number;
+  planSectionId?: number;
+  courseTitle: string;
+  term: string;
+  title?: string;
+  teacher: string;
+  period?: string;
+  students?: number;
+  changes?: string[];
+  protected?: string[];
+}
+
+export interface PlanPreview {
+  plan: PlanSummary;
+  canEdit: boolean;
+  liveSections: number;
+  blockers: { text: string; sectionIds: number[] }[];
+  counts: { create: number; update: number; delete: number; kept: number };
+  create: PlanPreviewSection[];
+  update: PlanPreviewSection[];
+  delete: PlanPreviewSection[];
+  kept: PlanPreviewSection[];
+  losing: { studentId: number; name: string; grade: string; courses: string[] }[];
+  clashes: { studentId: number; name: string; grade: string; a: string; b: string; period: string }[];
+  settings: (PlanCourseSettings & { courseId: number; courseTitle: string })[];
+}
+
+export interface TeacherRulesPage {
+  rules: TeacherRules;
+  teachers: PlanTeacher[];
+  periods: MsPeriod[];
+  subjects: { subjectId: number; title: string }[];
+  courses: { courseId: number; title: string; subjectId: number }[];
+  canEdit: boolean;
+}
+
+export interface SectionOptions {
+  canEdit: boolean;
+  courseExpress: CourseExpressStatus;
+  courses: PlanCourse[];
+  teachers: PlanTeacher[];
+  rules: TeacherRules;
+}
+
 // Admin: students ---------------------------------------------------------------
 
 export interface StudentListItem {
@@ -706,7 +863,47 @@ export const api = {
   studentGrades: (id: number, mp?: number) => request<StudentGrades>('GET', 'student-grades', { id, mp }),
   studentCourse: (id: number, cp: number, mp: number) => request<StudentCourseBreakdown>('GET', 'student-course', { id, cp, mp }),
   onTrack: (grade?: number, mp?: number) => request<OnTrack>('GET', 'on-track', { grade, mp }),
+  plans: () => request<{ plans: PlanSummary[]; syear: number; canEdit: boolean; courseExpress: CourseExpressStatus; liveSections: number }>('GET', 'plans'),
+  planCreate: (title: string, notes: string) => request<{ id: number }>('POST', 'plan-create', {}, { title, notes }),
+  planRename: (id: number, title: string, notes: string) => request<{ plan: PlanSummary }>('POST', 'plan-rename', {}, { id, title, notes }),
+  planDelete: (id: number, token?: string) => request<{ deleted: boolean }>('POST', 'plan-delete', {}, { id, token }),
+  plan: (id: number, token?: string) => request<PlanData>('GET', 'plan', { id, token }),
+  planLock: (id: number, token: string, takeover = false) => request<{ plan: PlanSummary }>('POST', 'plan-lock', {}, { id, token, takeover }),
+  planHeartbeat: (id: number, token: string) => request<{ plan: PlanSummary }>('POST', 'plan-heartbeat', {}, { id, token }),
+  planSections: (id: number, token: string, ops: PlanOp[]) =>
+    request<{ created: Record<string, number>; sections: PlanSection[]; plan: PlanSummary }>('POST', 'plan-sections', {}, { id, token, ops }),
+  planPreview: (id: number, token?: string) => request<PlanPreview>('GET', 'plan-preview', { id, token }),
+  planLoad: (id: number, token: string) =>
+    request<{ loaded: boolean; summary: { create: number; update: number; delete: number; kept: number; renamed: number } }>('POST', 'plan-load', {}, { id, token }),
+  teacherRules: () => request<TeacherRulesPage>('GET', 'teacher-rules'),
+  saveTeacherRule: (staffId: number, rule: Partial<TeacherRule> & { remove?: boolean }) =>
+    request<{ rules: TeacherRules }>('POST', 'teacher-rules', {}, { staffId, ...rule }),
+  sectionOptions: () => request<SectionOptions>('GET', 'section-options'),
+  sectionCreate: (body: { courseId: number; termId: number; periodId: number; teacherId: number }) =>
+    request<{ coursePeriodId: number; title: string }>('POST', 'section-create', {}, body),
 };
+
+let unlocking: Promise<unknown> = Promise.resolve();
+
+/** Resolves once the last lock release sent on leaving an editor is done (the plans list waits for it). */
+export function planUnlocked(): Promise<unknown> {
+  return unlocking;
+}
+
+/** Release a plan's editing lock while the page goes away (survives unload). */
+export function planUnlockOnExit(id: number, token: string) {
+  try {
+    unlocking = fetch(`${API}?action=plan-unlock`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ id, token }),
+    }).catch(() => undefined);
+  } catch {
+    // The lock expires on its own.
+  }
+}
 
 /**
  * Sign in through RosarioSIS's own login form (index.php), so Next and the

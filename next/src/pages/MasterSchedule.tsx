@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { api, classicUrl, type MasterSchedule, type MasterSection, type MsSection, type MsTeacher } from '../api';
 import { Page } from '../App';
 import { Dialog } from '../components/Dialog';
+import { NewSectionDialog } from '../components/NewSectionDialog';
 import { SubjectIcon } from '../components/SubjectIcon';
 import { lastFirst, mdy, meetingDays } from '../format';
 import { Icon } from '../icons';
@@ -43,6 +44,8 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<number | null>(null);
+  const [newSection, setNewSection] = useState<{ teacherId?: number; periodId?: number } | null>(null);
+  const [version, setVersion] = useState(0);
   const rows: Rows = rowsParam === 'rooms' || rowsParam === 'courses' ? rowsParam : 'teachers';
   const subjectId = subjectParam ?? 0;
 
@@ -55,7 +58,7 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
     return () => {
       live = false;
     };
-  }, [mp]);
+  }, [mp, version]);
 
   const go = (q: { mp?: number; rows?: Rows; subject?: number }) => {
     const next = { mp: mp, rows, subject: subjectId || undefined, ...q };
@@ -181,6 +184,11 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
             <label htmlFor="msq">Find</label>
             <input id="msq" className="input" type="search" placeholder="Teacher, course, room" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 220 }} />
           </div>
+          <div className="field ms-new">
+            <button type="button" className="btn" onClick={() => setNewSection({})}>
+              New section
+            </button>
+          </div>
         </div>
         <div className="ms-summary">
           <span>
@@ -231,8 +239,14 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
                   {periods.map((p) => {
                     const here = r.sections.filter((s) => s.meetings.some((m) => m.periodId === p.periodId));
                     const conflict = conflictCells.has(`${r.key}:${p.periodId}`);
+                    const addable = rows === 'teachers' && here.length === 0 && r.key.startsWith('t');
                     return (
-                      <td key={p.periodId} className={conflict ? 'conflict' : undefined} title={conflict ? 'Double-booked: these sections meet at the same time' : undefined}>
+                      <td
+                        key={p.periodId}
+                        className={conflict ? 'conflict' : addable ? 'ms-empty' : undefined}
+                        title={conflict ? 'Double-booked: these sections meet at the same time' : addable ? 'New section here' : undefined}
+                        onClick={addable ? () => setNewSection({ teacherId: Number(r.key.slice(1)), periodId: p.periodId }) : undefined}
+                      >
                         {here.map((s) => (
                           <Chip key={s.coursePeriodId} s={s} rows={rows} periodId={p.periodId} teachers={teachers} rowKey={r.key} onOpen={() => setOpen(s.coursePeriodId)} />
                         ))}
@@ -266,6 +280,19 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
       )}
 
       {open && <SectionPanel coursePeriodId={open} mp={data.term.id} teachersById={teachers} onClose={() => setOpen(null)} />}
+      {newSection && (
+        <NewSectionDialog
+          schedule={data}
+          teacherId={newSection.teacherId}
+          periodId={newSection.periodId}
+          onClose={() => setNewSection(null)}
+          onCreated={(cp) => {
+            setNewSection(null);
+            setVersion((v) => v + 1);
+            setOpen(cp);
+          }}
+        />
+      )}
     </Page>
   );
 }

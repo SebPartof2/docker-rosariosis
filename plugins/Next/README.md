@@ -58,6 +58,29 @@ where it has them:
   Failing follows Input Final Grades' credit rule: the grade's GPA value is 0 or
   below the scale's Minimum Passing Grade (grades without a GPA value, like N/A,
   are not failing). Missing work counts due assignments with no grade.
+- Section Planning (admin): needs Scheduling > Courses (edit rights to change
+  anything) and, to load, the Course_Express module with its Section Defaults
+  saved for the year. A load plan drafts the sections of the current school year
+  (existing course, term, period, teacher; period and teacher may stay empty in
+  a draft). Seats, days and every other setting come from Course Express
+  (defaults plus override sets), resolved at load time. Tables `next_plans`,
+  `next_plan_sections` and `next_teacher_rules` (`planning.sql`) are created on
+  first use. One editor at a time: a lock token per editor tab, released after
+  15 minutes without activity or on leaving, and another admin can take it over.
+  Checks run in the app (`next/src/planChecks.ts`); the server repeats the
+  blockers (no teacher, no period, Course Express problems) before a load.
+  Loading (one transaction): plan and live sections are matched by course and
+  term (same teacher and period, then teacher, then period, then any). Matched
+  sections are updated in place, so their students stay (`CoursePeriodUpdateTeacher()`
+  moves attendance taken, grades posted and assignments to the new teacher);
+  the others are created (`CourseExpressSectionCreate()`) or deleted
+  (`CoursePeriodDeleteSQL()`), except sections with grades, attendance or grade
+  book assignments, which are kept. Then every course's sections are named
+  Section 1..N in period order and their titles rebuilt, and the plan is
+  archived. The Scheduler is not run.
+- New section (Master Schedule, admin): one section in the live schedule, with
+  its course's Course Express settings, named the next "Section N"; same edit
+  rights and Course Express needs as loading a plan.
 
 - First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
   show its first-login form after sign-in (Force password change on first login,
