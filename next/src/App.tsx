@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
-import { mdy, schoolYear } from './format';
+import { honorific, mdy, schoolYear } from './format';
 import { Icon } from './icons';
 import { confirmLeave, href, useRoute } from './router';
 import { TeachingCenterPage } from './pages/TeachingCenter';
@@ -331,7 +331,7 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
             <button className="hdr-btn r acct-btn" aria-label={`Account: ${session.user.name}`} aria-expanded={acctOpen} onClick={() => setAcctOpen((o) => !o)}>
               <Avatar name={`${session.user.firstName} ${session.user.lastName}`} photo={session.user.photo} size={34} />
               <span className="acct-name hide-sm">
-                <b>{[session.user.title, session.user.lastName].filter(Boolean).join(' ')}</b>
+                <b>{[honorific(session.user.title), session.user.lastName].filter(Boolean).join(' ')}</b>
                 <span>{session.user.profileTitle ?? (session.user.profile === 'admin' ? 'Administrator' : 'Teacher')}</span>
               </span>
             </button>
@@ -341,7 +341,7 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
                   <Avatar name={`${session.user.firstName} ${session.user.lastName}`} photo={session.user.photo} size={56} />
                   <div>
                     <b>
-                      {session.user.title ? `${session.user.title} ` : ''}
+                      {session.user.title ? `${honorific(session.user.title)} ` : ''}
                       {session.user.name}
                     </b>
                     <span>{session.user.profileTitle ?? (session.user.profile === 'admin' ? 'Administrator' : 'Teacher')}</span>

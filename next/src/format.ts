@@ -56,3 +56,9 @@ export function lastFirst(s: { lastName: string; firstName: string; middleName?:
   const last = [s.lastName, s.nameSuffix].filter(Boolean).join(' ');
   return `${last}, ${[s.firstName, s.middleName].filter(Boolean).join(' ')}`;
 }
+
+/** Title as written in US English: RosarioSIS stores "Mr", "Mrs", "Ms", "Dr" without a period. */
+export function honorific(title: string | null | undefined): string {
+  const t = (title ?? '').trim();
+  return /^(mr|mrs|ms|mx|dr|prof)$/i.test(t) ? `${t}.` : t;
+}
