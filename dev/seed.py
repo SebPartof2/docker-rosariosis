@@ -99,9 +99,21 @@ while len(others) < 116:
     seen.add((l, f))
     others.append((rnd.choice(["09", "09", "10", "11", "12"]), l, f, rnd.choice([None, "A", "J", "M", "R"])))
 
+# Full middle names from the initials above (picked by student id, so rnd's sequence is unchanged).
+MIDDLE = {  # initial: (masculine, feminine)
+    "A": ("Alexander", "Anne"), "B": ("Benjamin", "Beatrice"), "C": ("Christopher", "Claire"), "D": ("Daniel", "Danielle"),
+    "J": ("James", "Josephine"), "L": ("Lucas", "Louise"), "M": ("Michael", "Marie"), "N": ("Nathaniel", "Nicole"),
+    "P": ("Patrick", "Paige"), "Q": ("Quinn", "Quinn"), "R": ("Robert", "Rose"), "S": ("Samuel", "Sophia"),
+    "T": ("Thomas", "Theresa"), "V": ("Vincent", "Victoria"),
+}
+FEMININE = {"Mia", "Olivia", "Grace", "Sofia", "Layla", "Hannah", "Ava", "Chloe", "Ella", "Isabella", "Zara", "Lily",
+            "Amara", "Camila", "Emma", "Freya", "Gia", "Ines", "Jade", "Keira", "Lucia", "Maya", "Nadia", "Nora", "Piper",
+            "Priya", "Rosa", "Ruby", "Sana", "Tess", "Uma", "Wren", "Yara", "Zoe"}
 students = []  # (student_id, grade, last, first, middle)
 sid = 2   # 1 is the install's demo student
 for g, l, f, m in geometry_p3 + others:
+    if m:
+        m = MIDDLE[m][f in FEMININE]
     students.append((sid, g, l, f, m))
     sid += 1
 ins('students', ['student_id', 'last_name', 'first_name', 'middle_name', 'username', 'custom_200000000', 'custom_200000004'],

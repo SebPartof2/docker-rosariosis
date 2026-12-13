@@ -67,6 +67,8 @@ function NextStudent( $student_id, $course_period_id = 0 )
 		'studentId' => (int) $student['STUDENT_ID'],
 		'name' => trim( $student['FIRST_NAME'] . ' ' . $student['MIDDLE_NAME'] . ' ' . $student['LAST_NAME'] . ' ' . $student['NAME_SUFFIX'] ),
 		'firstName' => $student['FIRST_NAME'],
+		'middleName' => (string) $student['MIDDLE_NAME'],
+		'nameSuffix' => (string) $student['NAME_SUFFIX'],
 		'lastName' => $student['LAST_NAME'],
 		'gradeLevel' => $student['GRADE_LEVEL'],
 		'grade' => $student['GRADE_SHORT'],
@@ -129,7 +131,7 @@ function _nextStudentSchedule( $student_id, $date )
 
 	$mp_sql = $qtr_id ? " AND s.MARKING_PERIOD_ID IN (" . GetAllMP( 'QTR', $qtr_id ) . ")" : '';
 
-	$classes_RET = DBGet( "SELECT * FROM (SELECT DISTINCT cp.COURSE_PERIOD_ID,c.TITLE AS COURSE_TITLE,cp.SHORT_NAME,cp.ROOM,
+	$classes_RET = DBGet( "SELECT * FROM (SELECT DISTINCT cp.COURSE_PERIOD_ID,c.TITLE AS COURSE_TITLE,cs.TITLE AS SUBJECT_TITLE,cp.SHORT_NAME,cp.ROOM,
 		(SELECT MIN(sp.SORT_ORDER) FROM course_period_school_periods cpsp,school_periods sp
 			WHERE cpsp.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID AND sp.PERIOD_ID=cpsp.PERIOD_ID) AS PERIOD_SORT,
 		(SELECT MIN(sp.SHORT_NAME) FROM course_period_school_periods cpsp,school_periods sp
@@ -138,6 +140,7 @@ function _nextStudentSchedule( $student_id, $date )
 		FROM schedule s
 		JOIN course_periods cp ON cp.COURSE_PERIOD_ID=s.COURSE_PERIOD_ID
 		JOIN courses c ON c.COURSE_ID=cp.COURSE_ID
+		LEFT JOIN course_subjects cs ON cs.SUBJECT_ID=c.SUBJECT_ID
 		LEFT JOIN staff st ON st.STAFF_ID=cp.TEACHER_ID
 		WHERE s.STUDENT_ID='" . (int) $student_id . "'
 		AND s.SYEAR='" . UserSyear() . "'
@@ -152,6 +155,7 @@ function _nextStudentSchedule( $student_id, $date )
 			'coursePeriodId' => (int) $class['COURSE_PERIOD_ID'],
 			'period' => $class['PERIOD'],
 			'courseTitle' => ParseMLField( $class['COURSE_TITLE'] ),
+			'subject' => ParseMLField( (string) $class['SUBJECT_TITLE'] ),
 			'sectionCode' => $class['SHORT_NAME'],
 			'room' => $class['ROOM'],
 			'teacher' => trim( $class['TEACHER_FIRST'] . ' ' . $class['TEACHER_LAST'] ),

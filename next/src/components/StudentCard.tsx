@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, type StudentCard as Card } from '../api';
 import { mdy, pct } from '../format';
 import { Dialog } from './Dialog';
+import { SubjectIcon } from './SubjectIcon';
 
 /** Initials on a colored circle, when there is no photo. */
 export function Avatar({ name, photo, size = 64 }: { name: string; photo?: string | null; size?: number }) {
@@ -100,6 +101,9 @@ export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId:
                   {card.schedule.map((c) => (
                     <tr key={c.coursePeriodId} className={c.coursePeriodId === sec?.coursePeriodId ? 'here' : undefined}>
                       <td style={{ width: 40 }}>{c.period}</td>
+                      <td style={{ width: 26 }} className="sched-icon">
+                        <SubjectIcon courseTitle={c.courseTitle} subject={c.subject} />
+                      </td>
                       <td>
                         {c.courseTitle}
                         <div className="muted">{c.teacher}</div>

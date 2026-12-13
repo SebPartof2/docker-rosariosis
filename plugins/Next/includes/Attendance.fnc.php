@@ -112,6 +112,8 @@ function NextAttendance( $course_period_id, $date, $period_id = 0, $table = 0 )
 			'name' => $student['FULL_NAME'],
 			'lastName' => $student['LAST_NAME'],
 			'firstName' => $student['FIRST_NAME'],
+			'middleName' => (string) $student['MIDDLE_NAME'],
+			'nameSuffix' => (string) $student['NAME_SUFFIX'],
 			'grade' => $student['GRADE_SHORT'],
 			'codeId' => $teacher_code,
 			'preselectedCodeId' => $preselected,

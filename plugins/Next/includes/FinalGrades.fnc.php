@@ -68,6 +68,8 @@ function NextFinalGrades( $course_period_id, $mp_id = 0 )
 			'name' => $student['FULL_NAME'],
 			'lastName' => $student['LAST_NAME'],
 			'firstName' => $student['FIRST_NAME'],
+			'middleName' => (string) $student['MIDDLE_NAME'],
+			'nameSuffix' => (string) $student['NAME_SUFFIX'],
 			'grade' => $student['GRADE_SHORT'],
 			'gradeId' => ! empty( $current['REPORT_CARD_GRADE_ID'] ) ? (int) $current['REPORT_CARD_GRADE_ID'] : null,
 			'percent' => isset( $current['GRADE_PERCENT'] ) && $current['GRADE_PERCENT'] !== '' ? (float) $current['GRADE_PERCENT'] : null,

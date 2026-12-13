@@ -128,7 +128,7 @@ function NextApiRoster( $date, $extra = [] )
 	$extra['DATE'] = $date;
 
 	$extra['SELECT'] = issetVal( $extra['SELECT'], '' ) .
-		',s.LAST_NAME,s.FIRST_NAME,(SELECT SHORT_NAME FROM school_gradelevels WHERE ID=ssm.GRADE_ID) AS GRADE_SHORT';
+		',s.LAST_NAME,s.FIRST_NAME,s.MIDDLE_NAME,s.NAME_SUFFIX,(SELECT SHORT_NAME FROM school_gradelevels WHERE ID=ssm.GRADE_ID) AS GRADE_SHORT';
 
 	$extra['ORDER_BY'] = issetVal( $extra['ORDER_BY'], 'FULL_NAME' );
 

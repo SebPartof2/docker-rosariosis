@@ -3,6 +3,7 @@ import { api, ApiError, type Roster } from '../api';
 import { Page } from '../App';
 import { StudentCard } from '../components/StudentCard';
 import { href } from '../router';
+import { SubjectIcon } from '../components/SubjectIcon';
 
 export function RosterPage({ coursePeriodId }: { coursePeriodId: number }) {
   const [data, setData] = useState<Roster | null>(null);
@@ -38,7 +39,8 @@ export function RosterPage({ coursePeriodId }: { coursePeriodId: number }) {
     <Page title="Roster">
       <div className="panel">
         <div className="sec-hdr" style={{ borderRadius: '4px 4px 0 0' }}>
-          <h2 style={{ fontSize: 22 }}>
+          <h2 className="with-icon" style={{ fontSize: 22 }}>
+            <SubjectIcon courseTitle={s.courseTitle} size={22} />
             {s.sectionCode} {s.courseTitle}
           </h2>
           <span style={{ display: 'flex', gap: 8 }}>

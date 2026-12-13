@@ -4,6 +4,7 @@ import { Page, useSession } from '../App';
 import { StudentCard } from '../components/StudentCard';
 import { byLastName, dayMdy, lastFirst } from '../format';
 import { navigate, setUnsaved } from '../router';
+import { SubjectIcon } from '../components/SubjectIcon';
 
 /** Button colors by RosarioSIS state code: P present, A absent, H half day. A present code that is not the default (Tardy) is yellow. */
 function codeColors(code: AttendanceCode, light: boolean): { bg: string; ink: string } {
@@ -263,7 +264,8 @@ export function AttendancePage({
 
         <section className="sec" aria-label={`${data.section.sectionCode} ${data.section.courseTitle}`}>
           <div className="sec-hdr">
-            <h2>
+            <h2 className="with-icon">
+              <SubjectIcon courseTitle={data.section.courseTitle} size={22} />
               {data.section.sectionCode} {data.section.courseTitle}
             </h2>
           </div>

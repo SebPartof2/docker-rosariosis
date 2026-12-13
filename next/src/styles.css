@@ -365,3 +365,9 @@ table.list.compact tr.here td { background: #f3f8fd; }
   table.gb thead th.stick, table.gb tbody th.stick { width: 150px; min-width: 150px; max-width: 150px; padding: 0 8px; font-size: 14px; }
   .gbscroll { max-height: calc(100vh - 120px); scroll-padding: 130px 0 0 154px; }
 }
+
+/* Subject icons */
+.with-icon { display: flex; align-items: center; gap: 8px; }
+.with-icon svg { flex: none; opacity: .85; }
+.sched-icon { color: var(--ink-2); padding-right: 0 !important; vertical-align: top; }
+.sched-icon svg { display: block; margin-top: 1px; }

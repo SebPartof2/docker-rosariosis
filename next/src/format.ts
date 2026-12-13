@@ -51,8 +51,8 @@ export function byLastName<T extends { lastName: string; firstName: string }>(a:
   return a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName);
 }
 
-/** "Adams, Leo J" from first/last + the RosarioSIS full name's middle part. */
-export function lastFirst(s: { name: string; lastName: string; firstName: string }): string {
-  const middle = s.name.replace(s.firstName, '').replace(s.lastName, '').trim();
-  return `${s.lastName}, ${s.firstName}${middle ? ` ${middle}` : ''}`;
+/** "Adams Jr., Leo James": last name (and suffix), first name, full middle name. */
+export function lastFirst(s: { lastName: string; firstName: string; middleName?: string; nameSuffix?: string }): string {
+  const last = [s.lastName, s.nameSuffix].filter(Boolean).join(' ');
+  return `${last}, ${[s.firstName, s.middleName].filter(Boolean).join(' ')}`;
 }

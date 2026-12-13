@@ -94,6 +94,8 @@ export interface AttendanceStudent {
   name: string;
   lastName: string;
   firstName: string;
+  middleName: string;
+  nameSuffix: string;
   grade: string | null;
   codeId: number | null;
   preselectedCodeId: number | null;
@@ -130,6 +132,8 @@ export interface GbStudent {
   name: string;
   lastName: string;
   firstName: string;
+  middleName: string;
+  nameSuffix: string;
   grade: string | null;
   activeStart: string | null;
   activeEnd: string | null;
@@ -207,6 +211,8 @@ export interface FinalGradesStudent {
   name: string;
   lastName: string;
   firstName: string;
+  middleName: string;
+  nameSuffix: string;
   grade: string | null;
   gradeId: number | null;
   percent: number | null;
@@ -236,12 +242,14 @@ export interface StudentCard {
   studentId: number;
   name: string;
   firstName: string;
+  middleName: string;
+  nameSuffix: string;
   lastName: string;
   gradeLevel: string | null;
   grade: string | null;
   photo: string | null;
   enrolled: { start: string | null; end: string | null } | null;
-  schedule: { coursePeriodId: number; period: string | null; courseTitle: string; sectionCode: string; room: string | null; teacher: string }[];
+  schedule: { coursePeriodId: number; period: string | null; courseTitle: string; subject: string; sectionCode: string; room: string | null; teacher: string }[];
   contacts:
     | {
         name: string;

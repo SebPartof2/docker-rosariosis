@@ -4,22 +4,17 @@ import { Page, useSession } from '../App';
 import { dayMdy, meetingDays } from '../format';
 import { AttendanceTakenIcon, Icon } from '../icons';
 import { href, navigate } from '../router';
+import { SubjectIcon } from '../components/SubjectIcon';
 
 const ART_COLORS = ['#3F7CC4', '#2E9C8F', '#C0582E', '#7E57C2', '#5B8C2A', '#B8860B', '#AD3B6B', '#3A6E8F'];
 
-/** Course tile picture: course initials on a color picked from the course title. */
-function TileArt({ title }: { title: string }) {
+/** Course tile picture: the subject's icon on a color picked from the course title. */
+function TileArt({ title, subject }: { title: string; subject: string }) {
   let h = 0;
   for (const c of title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const initials = title
-    .split(/\s+/)
-    .filter((w) => /^[A-Za-z0-9]/.test(w))
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
   return (
     <div className="tile-art" aria-hidden="true" style={{ background: ART_COLORS[h % ART_COLORS.length] }}>
-      {initials}
+      <SubjectIcon courseTitle={title} subject={subject} size={30} />
     </div>
   );
 }
@@ -30,7 +25,7 @@ function Tile({ s, date }: { s: TcSection; date: string }) {
   return (
     <div className="tile">
       <div className="tile-body">
-        <TileArt title={s.courseTitle} />
+        <TileArt title={s.courseTitle} subject={s.subject} />
         <div style={{ minWidth: 0 }}>
           <div className="tile-per">{s.period}</div>
           <div className="tile-name" title={s.courseTitle}>
