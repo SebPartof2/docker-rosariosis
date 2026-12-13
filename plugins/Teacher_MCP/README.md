@@ -79,6 +79,8 @@ connector has more than one teacher, and optional when it has one.
 | `get_student_profile` | Student Info: enrollment, field categories, addresses and contacts, schedule | Student profiles |
 | `get_student_grades` | Each course's grade book grade for a quarter, and posted report card grades | Student profiles |
 | `get_student_course_grades` | One course's categories and assignments with the student's scores | Student profiles |
+| `get_student_graduation` | Graduation audit: each requirement's credits and status, counted courses; what-if with another plan | Student profiles |
+| `list_graduation_students` | Students' plan, credits and status (complete, on track, behind, no plan), by grade, plan, status or name | Student profiles |
 | `get_office_attendance_options` | Attendance codes, periods that take attendance, today, the year's first and last school days | Office absences |
 | `find_attendance_students` | Students enrolled today by name or ID, grade level | Office absences |
 | `get_student_attendance` | A student's daily state and period codes (office or teacher entry, reason), up to 62 days | Office absences |
@@ -94,8 +96,10 @@ Student profile tools take no `teacher_id` either. They are the views of Next's
 Students pages for administrators (`plugins/Next/includes/AdminStudents.fnc.php`)
 and follow the owner's permissions: *Students > Student Info* to use them at all,
 its tabs for the field categories and contacts, *Scheduling > Schedule* for the
-schedule, and *Grades > Student Grades* for grades. Parts the owner may not see
-come back as `null`.
+schedule, and *Grades > Student Grades* for grades and graduation. Parts the
+owner may not see come back as `null`. The graduation tools are those of Next's
+Graduation page (`plugins/Next/includes/Graduation.fnc.php`): read only, plans
+and course settings are set up in Next.
 
 Office absence tools take no `teacher_id` either. They do what *Attendance >
 Add Absences* does: each chosen period the student is scheduled in that day, in

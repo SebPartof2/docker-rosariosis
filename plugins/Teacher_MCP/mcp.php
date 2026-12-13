@@ -205,7 +205,7 @@ if ( json_last_error() !== JSON_ERROR_NONE )
 $teacher_mcp_id = is_array( $message ) && isset( $message['id'] ) ? $message['id'] : null;
 
 // Next portal functions the tools use.
-foreach ( [ 'Api', 'TeachingCenter', 'Section', 'Attendance', 'Gradebook', 'Assignments', 'AssignmentTypes', 'FinalGrades', 'Student', 'AdminStudents' ] as $file )
+foreach ( [ 'Api', 'TeachingCenter', 'Section', 'Attendance', 'Gradebook', 'Assignments', 'AssignmentTypes', 'FinalGrades', 'Student', 'AdminStudents', 'Graduation' ] as $file )
 {
 	require_once __DIR__ . '/../Next/includes/' . $file . '.fnc.php';
 }

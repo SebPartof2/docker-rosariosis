@@ -6,11 +6,11 @@
  * school's students, then a student's profile (General Info and other field
  * categories, enrollment, addresses and contacts, schedule) and grades (grade
  * book per course this quarter, posted report card grades, one course's
- * assignments).
+ * assignments), and the graduation audit of Next's Graduation page.
  *
  * These tools run as the connector's owner, who must be an administrator, with
  * their RosarioSIS permissions: Students > Student Info (and its tabs),
- * Scheduling > Schedule, Grades > Student Grades. The connector needs the
+ * Scheduling > Schedule, Grades > Student Grades (graduation too). The connector needs the
  * "View student profiles and grades" permission (CAN_STUDENTS).
  *
  * @package Teacher MCP plugin
@@ -76,6 +76,34 @@ function TeacherMcpStudentTools()
 			'required' => [ 'student_id', 'course_period_id' ],
 			'callback' => 'TeacherMcpToolStudentCourseGrades',
 		],
+		'get_student_graduation' => [
+			'title' => 'Get student graduation audit',
+			'description' => 'A student\'s graduation audit against their graduation plan (or another plan, as a what-if): each requirement and subrequirement with credits required, earned and in progress (this year\'s classes) and its status (met, in_progress, short), the courses counted for it, extra credits, and the overall status (complete, on_track, behind). Credits come from posted report card grades of every year and school, transfer grades included. Lists the school\'s plans too.',
+			'teacher' => false,
+			'owner' => 'students',
+			'write' => null,
+			'properties' => [
+				'student_id' => $student,
+				'plan_id' => [ 'type' => 'integer', 'description' => 'Audit against this plan instead of the student\'s own (what-if); omit for the student\'s plan.' ],
+			],
+			'required' => [ 'student_id' ],
+			'callback' => 'TeacherMcpToolStudentGraduation',
+		],
+		'list_graduation_students' => [
+			'title' => 'List graduation status',
+			'description' => 'Students enrolled today with their graduation plan and credit summary: credits required, earned and in progress, status (complete, on_track, behind, no_plan) and the requirements they are short on. Filter by grade level, plan, status or name. Also lists the plans.',
+			'teacher' => false,
+			'owner' => 'students',
+			'write' => null,
+			'properties' => [
+				'grade_level' => [ 'type' => 'string', 'description' => 'Grade level short name or title, for example "12".' ],
+				'plan_id' => [ 'type' => 'integer', 'description' => 'Only students on this plan; -1 for students with no plan.' ],
+				'status' => [ 'type' => 'string', 'enum' => [ 'complete', 'on_track', 'behind', 'no_plan' ], 'description' => 'Only students with this status.' ],
+				'query' => [ 'type' => 'string', 'description' => 'Name words or student ID.' ],
+			],
+			'required' => [],
+			'callback' => 'TeacherMcpToolGraduationStudents',
+		],
 	];
 }
 
@@ -118,27 +146,9 @@ function _teacherMcpStudentClean( $data )
  */
 function TeacherMcpToolSearchStudents( $args )
 {
-	$grade_id = 0;
-
-	$grade_level = isset( $args['grade_level'] ) ? trim( (string) $args['grade_level'] ) : '';
-
-	if ( $grade_level !== '' )
-	{
-		$grade_id = (int) DBGetOne( "SELECT ID FROM school_gradelevels
-			WHERE SCHOOL_ID='" . UserSchool() . "'
-			AND (LOWER(SHORT_NAME)=LOWER('" . DBEscapeString( $grade_level ) . "')
-				OR LOWER(TITLE)=LOWER('" . DBEscapeString( $grade_level ) . "'))
-			LIMIT 1" );
-
-		if ( ! $grade_id )
-		{
-			throw new TeacherMcpToolError( 'Unknown grade_level "' . $grade_level . '" (search without it to see the grade levels).' );
-		}
-	}
-
 	$result = NextAdminStudentSearch(
 		isset( $args['query'] ) ? (string) $args['query'] : '',
-		$grade_id,
+		_teacherMcpGradeLevelId( $args ),
 		! empty( $args['include_inactive'] )
 	);
 
@@ -192,4 +202,110 @@ function TeacherMcpToolStudentCourseGrades( $args )
 		TeacherMcpArgInt( $args, 'course_period_id', true ),
 		TeacherMcpArgInt( $args, 'marking_period_id' )
 	);
+}
+
+/**
+ * Grade level ID from its short name or title
+ *
+ * @param array $args Arguments (grade_level).
+ *
+ * @return int 0 when not given.
+ *
+ * @throws TeacherMcpToolError
+ */
+function _teacherMcpGradeLevelId( $args )
+{
+	$grade_level = isset( $args['grade_level'] ) ? trim( (string) $args['grade_level'] ) : '';
+
+	if ( $grade_level === '' )
+	{
+		return 0;
+	}
+
+	$grade_id = (int) DBGetOne( "SELECT ID FROM school_gradelevels
+		WHERE SCHOOL_ID='" . UserSchool() . "'
+		AND (LOWER(SHORT_NAME)=LOWER('" . DBEscapeString( $grade_level ) . "')
+			OR LOWER(TITLE)=LOWER('" . DBEscapeString( $grade_level ) . "'))
+		LIMIT 1" );
+
+	if ( ! $grade_id )
+	{
+		throw new TeacherMcpToolError( 'Unknown grade_level "' . $grade_level . '" (search_students without it lists the grade levels).' );
+	}
+
+	return $grade_id;
+}
+
+/**
+ * get_student_graduation
+ *
+ * @param array $args Arguments.
+ *
+ * @return array
+ */
+function TeacherMcpToolStudentGraduation( $args )
+{
+	$audit = NextGradAudit(
+		TeacherMcpArgInt( $args, 'student_id', true ),
+		TeacherMcpArgInt( $args, 'plan_id' )
+	);
+
+	unset( $audit['canAssign'], $audit['canSetup'] );
+
+	if ( ! $audit['plan'] )
+	{
+		$audit['note'] = 'The student has no graduation plan: pass plan_id for a what-if audit, or an administrator assigns one on Next\'s Graduation page.';
+	}
+
+	return $audit;
+}
+
+/**
+ * list_graduation_students
+ *
+ * @param array $args Arguments.
+ *
+ * @return array
+ */
+function TeacherMcpToolGraduationStudents( $args )
+{
+	$result = NextGradStudents(
+		_teacherMcpGradeLevelId( $args ),
+		TeacherMcpArgInt( $args, 'plan_id' ),
+		isset( $args['query'] ) ? (string) $args['query'] : ''
+	);
+
+	$status = isset( $args['status'] ) ? (string) $args['status'] : '';
+
+	$students = [];
+
+	foreach ( $result['students'] as $student )
+	{
+		if ( $status !== '' && $student['status'] !== $status )
+		{
+			continue;
+		}
+
+		$students[] = [
+			'student_id' => $student['studentId'],
+			'name' => $student['lastName'] . ', ' . $student['firstName'],
+			'grade_level' => $student['grade'],
+			'plan_id' => $student['planId'],
+			'required' => $student['required'],
+			'earned' => $student['earned'],
+			'in_progress' => $student['inProgress'],
+			'status' => $student['status'],
+			'short' => $student['short'],
+		];
+	}
+
+	$counts = array_count_values( array_column( $result['students'], 'status' ) );
+
+	return [
+		'plans' => $result['plans'],
+		'count' => count( $students ),
+		'status_counts' => $counts,
+		'students' => array_slice( $students, 0, 500 ),
+		'more' => count( $students ) > 500,
+	];
 }

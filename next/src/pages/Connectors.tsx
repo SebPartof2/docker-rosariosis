@@ -328,7 +328,7 @@ function ConnectorDialog({
             <>
               <label className="check">
                 <input type="checkbox" checked={canStudents} onChange={(e) => setCanStudents(e.target.checked)} />
-                View any student's profile, schedule and grades (Students &gt; Student Info, Grades &gt; Student Grades)
+                View any student's profile, schedule, grades and graduation audit (Students &gt; Student Info, Grades &gt; Student Grades)
               </label>
               <label className="check">
                 <input type="checkbox" checked={canOfficeAttendance} onChange={(e) => setCanOfficeAttendance(e.target.checked)} />

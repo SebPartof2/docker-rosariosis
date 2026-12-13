@@ -227,9 +227,9 @@ function TeacherMcpOwnerPermissions()
 			'program' => 'Students/Student.php',
 			'program_title' => 'Students > Student Info',
 			'write' => false,
-			'label' => 'View any student\'s profile, schedule and grades (Students > Student Info, Grades > Student Grades), as you',
-			'short' => 'student profiles and grades',
-			'what' => 'view student profiles and grades',
+			'label' => 'View any student\'s profile, schedule, grades and graduation audit (Students > Student Info, Grades > Student Grades), as you',
+			'short' => 'student profiles, grades and graduation',
+			'what' => 'view student profiles, grades and graduation audits',
 		],
 		'office_attendance' => [
 			'column' => 'CAN_OFFICE_ATTENDANCE',

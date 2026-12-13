@@ -148,7 +148,7 @@ function TeacherMcpInitialize( $params, $connector )
 	if ( $connector['CAN_STUDENTS'] === 'Y' )
 	{
 		$requests .= ' Student profiles and grades: search_students, get_student_profile, get_student_grades and ' .
-			'get_student_course_grades cover every student of the school (not only a teacher\'s), ' .
+			'get_student_course_grades, get_student_graduation and list_graduation_students cover every student of the school (not only a teacher\'s), ' .
 			'run as the administrator who made this connection, with no teacher_id.';
 	}
 
@@ -302,6 +302,7 @@ function TeacherMcpNextErrorText( NextApiError $e, $owner = false )
 	$messages = $owner ? [
 		'student_not_found' => 'Student not found: not enrolled in the school this school year (see search_students).',
 		'section_not_found' => 'Section not found among the student\'s courses this school year (see get_student_grades).',
+		'plan_not_found' => 'Graduation plan not found in this school (get_student_graduation and list_graduation_students list the plans).',
 		'not_allowed' => 'The connector\'s owner is not allowed to do this in RosarioSIS (profile permissions).',
 	] : [];
 
