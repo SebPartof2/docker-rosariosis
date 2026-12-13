@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type Session } from './api';
+import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
 import { mdy, schoolYear } from './format';
 import { Icon } from './icons';
 import { confirmLeave, href, useRoute } from './router';
@@ -10,6 +10,7 @@ import { RosterPage } from './pages/Roster';
 import { FinalGradesPage } from './pages/FinalGrades';
 import { MasterSchedulePage } from './pages/MasterSchedule';
 import { Avatar } from './components/StudentCard';
+import { loadZxcvbn } from './zxcvbn';
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -64,6 +65,16 @@ export function App() {
       <Message title="Something went wrong">
         {state.message} <button className="btn" onClick={load}>Try again</button>
       </Message>
+    );
+
+  if (state.session.firstLogin)
+    return (
+      <FirstLogin
+        session={state.session}
+        step={state.session.firstLogin}
+        onDone={(session) => setState({ kind: 'ready', session })}
+        onSignedOut={() => setState({ kind: 'signedOut' })}
+      />
     );
 
   return (
@@ -132,7 +143,142 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         <div className="alt">
-          First login, password reset or other sign-in options: <a href="/index.php">sign in on RosarioSIS</a>, then come back to /next/.
+          Forgot your password or use another sign-in option? <a href="/index.php">Sign in on RosarioSIS</a>, then come back to /next/.
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const STRENGTH = ['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'];
+
+/**
+ * The password step RosarioSIS asks for after sign-in (first login, or the
+ * admin confirming a new installation), so it no longer needs the classic screen.
+ */
+function FirstLogin({ session, step, onDone, onSignedOut }: { session: Session; step: FirstLoginStep; onDone: (s: Session) => void; onSignedOut: () => void }) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
+  const [hint, setHint] = useState('');
+  // undefined: loading; null: RosarioSIS's zxcvbn unavailable.
+  const [scorer, setScorer] = useState<Awaited<ReturnType<typeof loadZxcvbn>> | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    loadZxcvbn().then((z) => setScorer(() => z));
+  }, []);
+
+  useEffect(() => {
+    if (!password || !scorer) {
+      setScore(null);
+      setHint('');
+      return;
+    }
+    const r = scorer(password.slice(0, 100), step.userInputs);
+    setScore(r.score);
+    setHint(r.feedback.warning || r.feedback.suggestions[0] || '');
+  }, [password, scorer, step.userInputs]);
+
+  // Without zxcvbn, fall back to a length rule.
+  const strongEnough = !step.minStrength || (scorer ? (score ?? -1) >= step.minStrength : password.length >= 8);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    if (!strongEnough) {
+      setError('Your password must be stronger.');
+      return;
+    }
+    if (password !== confirm) {
+      setError('The two passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const next = await api.firstLogin(password);
+      setCsrfToken(next.csrfToken);
+      onDone(next);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : '';
+      if (code === 'password_is_username') setError('Your password cannot be your username.');
+      else if (code === 'not_first_login') {
+        const s = await api.session().catch(() => null);
+        if (s) onDone(s);
+      } else if (err instanceof ApiError && err.status === 401) onSignedOut();
+      else setError('Your password could not be saved. Try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancel() {
+    await signOut();
+    onSignedOut();
+  }
+
+  return (
+    <div className="signin">
+      <Header />
+      <form className="signin-box" onSubmit={submit}>
+        <h1>{step.mode === 'after_install' ? 'Welcome to RosarioSIS' : 'Set your password'}</h1>
+        <p>
+          {step.mode === 'after_install'
+            ? 'This is the first sign-in on this installation. Choose a new password for the administrator account to finish setting it up.'
+            : `Welcome, ${session.user.firstName}. This is your first sign-in: choose a new password to replace the one you were given.`}
+        </p>
+        {error && (
+          <div className="notice err" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="np">New password</label>
+          <div className="pw-wrap">
+            <input
+              id="np"
+              className="input"
+              type={show ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              maxLength={128}
+              required
+              autoFocus
+            />
+            <button type="button" className="pw-toggle" onClick={() => setShow((v) => !v)} aria-pressed={show}>
+              {show ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          {step.minStrength > 0 && scorer !== null && (
+            <div className="pw-meter" aria-live="polite">
+              <div className={`pw-bars s${score ?? -1}`}>
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <span key={i} className={score !== null && i <= score ? 'on' : ''} />
+                ))}
+              </div>
+              <span className="pw-label">
+                {scorer === undefined ? 'Loading strength check…' : score === null ? `Needs at least "${STRENGTH[step.minStrength]}"` : STRENGTH[score]}
+              </span>
+            </div>
+          )}
+          {scorer === null && step.minStrength > 0 && <div className="pw-hint">Use at least 8 characters.</div>}
+          {hint && password && !strongEnough && <div className="pw-hint">{hint}</div>}
+        </div>
+        <div className="field">
+          <label htmlFor="cp">Confirm new password</label>
+          <input id="cp" className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} maxLength={128} required />
+        </div>
+        <button className="btn primary big" style={{ width: '100%' }} disabled={busy || scorer === undefined}>
+          {busy ? 'Saving…' : 'Save password and continue'}
+        </button>
+        <div className="alt">
+          Signed in as <b>{session.user.username}</b>. Not you?{' '}
+          <button type="button" className="linkish" onClick={cancel}>
+            Sign out
+          </button>
         </div>
       </form>
     </div>

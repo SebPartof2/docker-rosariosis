@@ -232,6 +232,17 @@ table.list td { padding: 10px 16px; border-bottom: 1px solid #e0e0e0; }
 .signin-box .field { margin-bottom: 14px; }
 .signin-box .input { width: 100%; }
 .signin-box .alt { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link, #1a5fb4); text-decoration: underline; cursor: pointer; }
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 56px; }
+.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; padding: 4px 6px; }
+.pw-meter { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.pw-bars { display: flex; gap: 3px; flex: none; }
+.pw-bars span { width: 28px; height: 5px; border-radius: 2px; background: #e2e2e2; }
+.pw-bars.s0 span.on, .pw-bars.s1 span.on { background: #d64545; }
+.pw-bars.s2 span.on { background: #e8a33a; }
+.pw-bars.s3 span.on, .pw-bars.s4 span.on { background: #4f9a3a; }
+.pw-hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
 /* ---------- Small screens ---------- */
 .only-sm { display: none !important; }

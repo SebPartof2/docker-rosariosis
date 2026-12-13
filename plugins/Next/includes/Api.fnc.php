@@ -198,6 +198,8 @@ function NextApiSession()
 		// DBDate() is the sim date when one is set.
 		'today' => DBDate(),
 		'csrfToken' => $_SESSION['token'],
+		// Password step still to do after sign-in, or null (FirstLogin.fnc.php).
+		'firstLogin' => function_exists( 'NextFirstLoginPending' ) ? NextFirstLoginPending() : null,
 	];
 }
 

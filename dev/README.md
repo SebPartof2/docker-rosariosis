@@ -12,6 +12,8 @@ python dev/seed.py | docker compose -f dev/docker-compose.yml exec -T db psql -q
 Then open http://localhost:8095/next/ and sign in as `teacher` / `teacher`
 (Dana Whitaker), or as `admin` / `admin` for the master schedule. Classic
 RosarioSIS is at http://localhost:8095 (same logins).
+On a fresh database `admin` is asked for a new password on first sign-in
+(installation not yet confirmed); Next shows that step too.
 
 `seed.py` builds Lincoln High School: calendar with A/B days, grades 9-12,
 141 students, six sections for the teacher (period 4 meets MWF only), a Q3

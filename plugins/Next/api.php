@@ -8,6 +8,7 @@
  * functions, including DBDate() and its sim date.
  *
  * GET  api.php?action=session
+ * POST api.php?action=first-login       { password }
  * GET  api.php?action=teaching-center&date=YYYY-MM-DD
  * GET  api.php?action=attendance&cp=ID&date=YYYY-MM-DD[&period=ID][&category=ID]
  * POST api.php?action=attendance        { coursePeriodId, date, periodId, categoryId, entries }
@@ -25,6 +26,9 @@
  * Admins:
  * GET  api.php?action=master-schedule[&mp=ID]
  * GET  api.php?action=master-section&cp=ID[&mp=ID]
+ *
+ * Until the first login step is done (session.firstLogin), every action but
+ * session and first-login answers 403 first_login_required.
  *
  * Writes (POST) must send the X-CSRF-Token header returned by action=session.
  *
@@ -103,11 +107,19 @@ if ( $method !== 'GET' )
 
 $action = isset( $_GET['action'] ) ? (string) $_GET['action'] : '';
 
-// Admin actions; every other action except session is for teachers.
+require_once __DIR__ . '/includes/FirstLogin.fnc.php';
+
+// Admin actions; every other action except session and first-login is for teachers.
 $admin_actions = [ 'master-schedule', 'master-section' ];
 
-if ( $action !== 'session' )
+if ( $action !== 'session'
+	&& $action !== 'first-login' )
 {
+	if ( NextFirstLoginPending() )
+	{
+		NextApiSend( 403, [ 'error' => 'first_login_required' ] );
+	}
+
 	$wanted = in_array( $action, $admin_actions, true ) ? 'admin' : 'teacher';
 
 	if ( User( 'PROFILE' ) !== $wanted )
@@ -121,6 +133,12 @@ switch ( $method . ' ' . $action )
 	case 'GET session':
 
 		NextApiSend( 200, NextApiSession() );
+
+	case 'POST first-login':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+
+		NextApiSend( 200, NextFirstLoginSave( NextApiJsonBody() ) );
 
 	case 'GET teaching-center':
 

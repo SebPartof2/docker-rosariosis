@@ -34,6 +34,16 @@ where it has them:
   Double-booked slots (same teacher or room, a common day, overlapping terms)
   are found in the app.
 
+- First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
+  show its first-login form after sign-in (Force password change on first login,
+  or the admin confirming a new installation), `action=session` returns
+  `firstLogin` and every other action answers `first_login_required` until
+  `action=first-login` saves the new password. The app checks its strength with
+  RosarioSIS's zxcvbn (`assets/js/zxcvbn`) and `PASSWORD_STRENGTH`. The
+  password is hashed as sent (the classic form hashes the escaped value, so a
+  password with a quote could not sign in afterwards). The installation poll is
+  not shown.
+
 Text from the JSON body goes through `NextApiText()` (`strip_tags()` and
 `DBEscapeString()`, as RosarioSIS does for `$_REQUEST`): `DBInsert()` and
 `DBUpdate()` expect escaped values. Use it for every text value written.

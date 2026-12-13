@@ -23,6 +23,17 @@ export interface Session {
   markingPeriod: { id: number; title: string; shortName: string; startDate: string; endDate: string } | null;
   today: string;
   csrfToken: string;
+  /** Password step RosarioSIS asks for after sign-in; null when done. */
+  firstLogin: FirstLoginStep | null;
+}
+
+export interface FirstLoginStep {
+  /** after_install: admin confirming a new installation; password: forced change on first sign-in. */
+  mode: 'password' | 'after_install';
+  /** zxcvbn score (0-4) the new password needs. */
+  minStrength: number;
+  /** Words the password must not be built on. */
+  userInputs: string[];
 }
 
 export interface MarkingPeriod {
@@ -418,6 +429,7 @@ export const api = {
   }) => request<FinalGrades>('POST', 'final-grades', {}, body),
   student: (id: number, cp?: number) => request<StudentCard>('GET', 'student', { id, cp }),
   roster: (cp: number) => request<Roster>('GET', 'roster', { cp }),
+  firstLogin: (password: string) => request<Session>('POST', 'first-login', {}, { password }),
   masterSchedule: (mp?: number) => request<MasterSchedule>('GET', 'master-schedule', { mp }),
   masterSection: (cp: number, mp?: number) => request<MasterSection>('GET', 'master-section', { cp, mp }),
 };
