@@ -269,7 +269,7 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' )
 
 $teachers = TeacherMcpConnectorTeachers( $connector );
 
-$can = [ 'View your sections, rosters, students, attendance, grade books and final grades' ];
+$can = $teachers ? [ 'View your sections, rosters, students, attendance, grade books and final grades' ] : [];
 
 if ( $connector['CAN_ATTENDANCE'] === 'Y' )
 {
@@ -280,6 +280,15 @@ if ( $connector['CAN_GRADES'] === 'Y' )
 {
 	$can[] = 'Enter grades, add and edit assignments and categories, post final grades';
 }
+
+$owner_permissions = TeacherMcpConnectorOwnerPermissions( $connector );
+
+foreach ( $owner_permissions as $permission )
+{
+	$can[] = $permission['label'];
+}
+
+$owner_short = implode( ' and ', array_column( $owner_permissions, 'short' ) );
 
 $hidden = '';
 
@@ -296,11 +305,14 @@ TeacherMcpPage(
 	'<input type="hidden" name="csrf" value="' . TeacherMcpH( $_SESSION['token'] ) . '">' .
 	'<div class="body"><dl>' .
 	'<dt>Connector</dt><dd><b>' . TeacherMcpH( $connector['TITLE'] ) . '</b></dd>' .
-	'<dt>Acts as</dt><dd>' . ( $teachers ? '<ul><li>' . implode( '</li><li>', array_map( 'TeacherMcpH', $teachers ) ) . '</li></ul>' : '<span class="err">No teacher</span>' ) . '</dd>' .
+	'<dt>Acts as</dt><dd>' . ( $teachers ? '<ul><li>' . implode( '</li><li>', array_map( 'TeacherMcpH', $teachers ) ) . '</li></ul>' : ( $owner_permissions ? 'No teacher: ' . TeacherMcpH( $owner_short ) . ' only' : '<span class="err">No teacher</span>' ) ) . '</dd>' .
 	'<dt>Claude can</dt><dd><ul><li>' . implode( '</li><li>', array_map( 'TeacherMcpH', $can ) ) . '</li></ul></dd>' .
 	'<dt>Signed in as</dt><dd>' . TeacherMcpH( User( 'NAME' ) ) . '</dd>' .
 	'</dl>' .
-	'<p class="note">Claude (' . TeacherMcpH( $client_host ) . ') works with the same permissions these teachers have in RosarioSIS. ' .
+	'<p class="note">Claude (' . TeacherMcpH( $client_host ) . ') works with ' .
+	( $teachers ? 'the same permissions these teachers have in RosarioSIS' .
+		( $owner_permissions ? ', and with your permissions for ' . TeacherMcpH( $owner_short ) : '' ) :
+		'your RosarioSIS permissions, for ' . TeacherMcpH( $owner_short ) . ' only' ) . '. ' .
 	'Student information you let Claude read is sent to Anthropic. Disconnect at any time on the Claude connectors page in Next.</p></div>' .
 	'<div class="actions"><button type="submit" name="decision" value="deny">Cancel</button>' .
 	'<button type="submit" name="decision" value="allow" class="primary">Allow</button></div>' .

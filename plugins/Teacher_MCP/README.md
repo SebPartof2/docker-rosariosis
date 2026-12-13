@@ -13,6 +13,11 @@ You make connectors in Next, on the **Claude Connectors** page (`/next/#/connect
 - Each connector has a name, its teachers and two permissions: *Take attendance*,
   and *Enter grades* (grades, assignments, categories, final grades). Viewing is
   always allowed.
+- An administrator can also allow two permissions of their own: *View student
+  profiles and grades* (any student of the school) and *View and edit course
+  requests* (Scheduling > Requests). Those tools run as the administrator who
+  owns the connector, not as a teacher. A connector with either may have no
+  teachers.
 - Making a connector shows an OAuth client ID and secret. The secret is shown
   once; *New secret* replaces it.
 - *Sign Claude out* deletes Claude's tokens. *Delete* removes the connector.
@@ -65,6 +70,28 @@ connector has more than one teacher, and optional when it has one.
 | `save_assignment`, `delete_assignment` | Add, edit, delete assignments | Enter grades |
 | `save_category`, `delete_category`, `set_category_weighting` | Grade book categories and weighting | Enter grades |
 | `post_final_grades` | Post final grades in the posting window | Enter grades |
+| `get_request_options` | Courses with request and section counts, grade levels, terms, periods, teachers | Course requests |
+| `find_students` | Enrolled students by name or ID, grade level, without requests; request counts | Course requests |
+| `get_student_requests` | A student's requests with their constraints | Course requests |
+| `save_student_requests` | Add, update (constraints) and remove one student's requests, all or nothing | Course requests |
+| `add_course_requests`, `remove_course_requests` | One course for up to 1,000 students | Course requests |
+| `search_students` | Any student of the school by name, username or ID, grade level, inactive too | Student profiles |
+| `get_student_profile` | Student Info: enrollment, field categories, addresses and contacts, schedule | Student profiles |
+| `get_student_grades` | Each course's grade book grade for a quarter, and posted report card grades | Student profiles |
+| `get_student_course_grades` | One course's categories and assignments with the student's scores | Student profiles |
+
+Course request tools take no `teacher_id`. They follow the classic program's
+rules: one request per course per student (a duplicate is skipped and
+reported), and the constraints are term, with or not with a teacher, in or not in a
+period. The owner needs the *Scheduling > Requests* permission: to use it for
+reading, to edit it for changes.
+
+Student profile tools take no `teacher_id` either. They are the views of Next's
+Students pages for administrators (`plugins/Next/includes/AdminStudents.fnc.php`)
+and follow the owner's permissions: *Students > Student Info* to use them at all,
+its tabs for the field categories and contacts, *Scheduling > Schedule* for the
+schedule, and *Grades > Student Grades* for grades. Parts the owner may not see
+come back as `null`.
 
 Tools call the Next API functions (`plugins/Next/includes`) as the teacher. The
 rules are therefore those of Next and the classic programs: the teacher's
@@ -85,12 +112,14 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
   loopback addresses (Claude Code, Claude Desktop).
 - Only the connector's owner can approve it. Checked again on every call: the
   owner is still an administrator (or the same teacher), the teachers are still
-  teachers, and the school year has not changed. After rollover, connectors stop
+  teachers, and the school year has not changed. Only an administrator can
+  allow course requests or student profiles. After rollover, connectors stop
   working; make new ones.
 - `mcp.php` and `token.php` run without a RosarioSIS cookie, on a session that
   is never saved. Each request acts as one teacher.
 - Every tool call is written to the PHP error log (`docker logs`), with the
-  connector, the teacher and the arguments.
+  connector, the teacher (or the owner, for course requests and student profiles)
+  and the arguments.
 - Student information Claude reads is sent to Anthropic. Check your school's
   rules before connecting.
 
@@ -102,6 +131,8 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - `api.php`: Next's Claude Connectors page.
 - `includes/Common.fnc.php`: boot, URLs, connectors, tokens.
 - `includes/Protocol.fnc.php`, `includes/Tools.fnc.php`: MCP messages and tools.
+- `includes/Requests.fnc.php`: course request tools.
+- `includes/Students.fnc.php`: student profile and grade tools.
 - `install.sql`: tables (PostgreSQL).
 
 The older `MCP_Server` plugin is a separate read-only server that uses bearer

@@ -179,12 +179,74 @@ function TeacherMcpInstall()
 
 	$done = true;
 
-	if ( DBGetOne( "SELECT 1 WHERE to_regclass('teacher_mcp_tokens') IS NOT NULL" ) )
+	if ( ! DBGetOne( "SELECT 1 WHERE to_regclass('teacher_mcp_tokens') IS NOT NULL" ) )
 	{
+		DBQuery( file_get_contents( __DIR__ . '/../install.sql' ) );
+
 		return;
 	}
 
-	DBQuery( file_get_contents( __DIR__ . '/../install.sql' ) );
+	// Added in 1.1: administrators' permissions (course requests, student profiles and grades).
+	foreach ( TeacherMcpOwnerPermissions() as $permission )
+	{
+		$column = strtolower( $permission['column'] );
+
+		if ( ! DBGetOne( "SELECT 1 FROM information_schema.columns
+			WHERE table_name='teacher_mcp_connectors' AND column_name='" . $column . "'" ) )
+		{
+			DBQuery( "ALTER TABLE teacher_mcp_connectors ADD COLUMN " . $column . " varchar(1)" );
+		}
+	}
+}
+
+/**
+ * Administrators' permissions: their tools run as the connector's owner, not as a teacher
+ *
+ * column: connector column (Y when allowed). program: RosarioSIS program the owner
+ * needs (use to read; edit too when write). label: shown to the owner.
+ * what: "This connection is not allowed to ..." when off.
+ *
+ * @return array [ key => { column, payload, program, program_title, write, label, what } ]
+ */
+function TeacherMcpOwnerPermissions()
+{
+	return [
+		'requests' => [
+			'column' => 'CAN_REQUESTS',
+			'payload' => 'canRequests',
+			'program' => 'Scheduling/Requests.php',
+			'program_title' => 'Scheduling > Requests',
+			'write' => true,
+			'label' => 'View and edit students\' course requests (Scheduling > Requests), as you',
+			'short' => 'course requests',
+			'what' => 'work with course requests',
+		],
+		'students' => [
+			'column' => 'CAN_STUDENTS',
+			'payload' => 'canStudents',
+			'program' => 'Students/Student.php',
+			'program_title' => 'Students > Student Info',
+			'write' => false,
+			'label' => 'View any student\'s profile, schedule and grades (Students > Student Info, Grades > Student Grades), as you',
+			'short' => 'student profiles and grades',
+			'what' => 'view student profiles and grades',
+		],
+	];
+}
+
+/**
+ * Administrators' permissions the connector has
+ *
+ * @param array $connector Connector.
+ *
+ * @return array [ key => permission ] (TeacherMcpOwnerPermissions())
+ */
+function TeacherMcpConnectorOwnerPermissions( $connector )
+{
+	return array_filter( TeacherMcpOwnerPermissions(), function( $permission ) use ( $connector )
+	{
+		return isset( $connector[ $permission['column'] ] ) && $connector[ $permission['column'] ] === 'Y';
+	} );
 }
 
 /**
@@ -227,7 +289,7 @@ function TeacherMcpConnector( $column, $value )
 	}
 
 	$row = DBGet( "SELECT ID,SYEAR,OWNER_STAFF_ID,TITLE,CLIENT_ID,CLIENT_SECRET_HASH,TEACHER_IDS,
-		CAN_GRADES,CAN_ATTENDANCE,CREATED_AT,LAST_USED_AT
+		CAN_GRADES,CAN_ATTENDANCE,CAN_REQUESTS,CAN_STUDENTS,CREATED_AT,LAST_USED_AT
 		FROM teacher_mcp_connectors
 		WHERE " . ( $column === 'ID' ? "ID='" . (int) $value . "'" : "CLIENT_ID='" . $value . "'" ) );
 

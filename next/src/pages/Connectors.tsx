@@ -22,6 +22,20 @@ function when(ts: string | null): string {
 }
 
 /** Claude connectors: OAuth clients for Claude (Teacher_MCP plugin). */
+/** Administrators' permissions, run as the owner rather than as a teacher. */
+function ownerParts(c: Connector): string[] {
+  return [c.canStudents && 'student profiles and grades', c.canRequests && 'course requests'].filter((x): x is string => !!x);
+}
+
+function canText(c: Connector): string {
+  const parts = c.teachers.length
+    ? ['View', c.canAttendance && 'take attendance', c.canGrades && 'enter grades']
+    : [];
+  parts.push(c.canStudents && 'view student profiles and grades', c.canRequests && 'edit course requests');
+  const text = parts.filter(Boolean).join(', ');
+  return text ? text[0].toUpperCase() + text.slice(1) : 'Nothing';
+}
+
 export function ConnectorsPage() {
   const session = useSession();
   const [data, setData] = useState<Connectors | null>(null);
@@ -84,6 +98,7 @@ export function ConnectorsPage() {
         <p>
           A connector lets Claude work in RosarioSIS {admin ? 'as the teachers you pick' : 'as you'}: look up sections, rosters, students, attendance and
           grades, and, if you allow it, take attendance and enter grades. Claude has the same permissions as {admin ? 'those teachers' : 'you'} in RosarioSIS.
+          {admin && ' You can also let Claude view any student\'s profile and grades, and view and edit course requests; that runs as you, with your permissions.'}
         </p>
         <ol>
           <li>Click <b>New connector</b> below and copy the details it shows.</li>
@@ -132,12 +147,16 @@ export function ConnectorsPage() {
                     <b>{c.title}</b>
                     <div className="hint mono">{c.clientId}</div>
                   </td>
-                  <td>{c.teachers.length ? c.teachers.map((t) => t.name).join(', ') : <span className="hint warn">No teacher</span>}</td>
                   <td>
-                    View
-                    {c.canAttendance && ', take attendance'}
-                    {c.canGrades && ', enter grades'}
+                    {c.teachers.length ? (
+                      c.teachers.map((t) => t.name).join(', ')
+                    ) : ownerParts(c).length ? (
+                      <span className="hint">You ({ownerParts(c).join(', ')} only)</span>
+                    ) : (
+                      <span className="hint warn">No teacher</span>
+                    )}
                   </td>
+                  <td>{canText(c)}</td>
                   <td className="hide-sm">
                     {!c.usable ? (
                       <span className="hint warn">Expired (new school year): make a new one</span>
@@ -206,6 +225,8 @@ function ConnectorDialog({
   const [teacherIds, setTeacherIds] = useState<number[]>(connector?.teachers.map((t) => t.id) ?? []);
   const [canAttendance, setCanAttendance] = useState(connector?.canAttendance ?? false);
   const [canGrades, setCanGrades] = useState(connector?.canGrades ?? false);
+  const [canRequests, setCanRequests] = useState(connector?.canRequests ?? false);
+  const [canStudents, setCanStudents] = useState(connector?.canStudents ?? false);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -222,11 +243,12 @@ function ConnectorDialog({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError('Give the connector a name.');
-    if (data.chooseTeachers && !teacherIds.length) return setError('Pick at least one teacher.');
+    if (data.chooseTeachers && !teacherIds.length && !canRequests && !canStudents)
+      return setError('Pick at least one teacher, or allow student profiles or course requests.');
     setBusy(true);
     setError('');
     try {
-      const d = await mcpApi.save({ id: connector?.id, title: title.trim(), teacherIds, canGrades, canAttendance });
+      const d = await mcpApi.save({ id: connector?.id, title: title.trim(), teacherIds, canGrades, canAttendance, canRequests, canStudents });
       onSaved(d, !connector);
     } catch (err) {
       setError(errorText(err, 'Could not save. Try again.'));
@@ -288,6 +310,21 @@ function ConnectorDialog({
             <input type="checkbox" checked={canGrades} onChange={(e) => setCanGrades(e.target.checked)} />
             Enter grades, add and edit assignments and categories, post final grades
           </label>
+          {data.chooseTeachers && (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={canStudents} onChange={(e) => setCanStudents(e.target.checked)} />
+                View any student's profile, schedule and grades (Students &gt; Student Info, Grades &gt; Student Grades)
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={canRequests} onChange={(e) => setCanRequests(e.target.checked)} />
+                View and edit students' course requests (Scheduling &gt; Requests)
+              </label>
+              <span className="hint">
+                These two run as you, with your RosarioSIS permissions, not as a teacher. With either on, the teacher list can stay empty.
+              </span>
+            </>
+          )}
         </div>
       </form>
     </Dialog>

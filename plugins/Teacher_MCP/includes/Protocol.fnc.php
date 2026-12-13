@@ -140,6 +140,18 @@ function TeacherMcpInitialize( $params, $connector )
 		$can[] = 'enter grades, manage assignments and categories, and post final grades';
 	}
 
+	$requests = $connector['CAN_REQUESTS'] === 'Y' ?
+		' Course requests (Scheduling > Requests): get_request_options, find_students, get_student_requests, ' .
+		'save_student_requests, add_course_requests and remove_course_requests run as the administrator who made this connection, ' .
+		'with no teacher_id. Read before changing, and report what you changed.' : '';
+
+	if ( $connector['CAN_STUDENTS'] === 'Y' )
+	{
+		$requests .= ' Student profiles and grades: search_students, get_student_profile, get_student_grades and ' .
+			'get_student_course_grades cover every student of the school (not only a teacher\'s), ' .
+			'run as the administrator who made this connection, with no teacher_id.';
+	}
+
 	return [
 		'protocolVersion' => $version,
 		'capabilities' => [ 'tools' => [ 'listChanged' => false ] ],
@@ -148,7 +160,7 @@ function TeacherMcpInitialize( $params, $connector )
 			'title' => 'RosarioSIS (' . $connector['TITLE'] . ')',
 			'version' => TEACHER_MCP_VERSION,
 		],
-		'instructions' => 'RosarioSIS student information system. You act as ' .
+		'instructions' => 'RosarioSIS student information system. ' . ( ! $teachers ? 'This connection has no teacher.' . $requests : 'You act as ' .
 			( count( $teachers ) === 1 ? 'the teacher ' . reset( $teachers ) :
 				count( $teachers ) . ' teachers (' . implode( ', ', $teachers ) . '); pass teacher_id to every tool, see list_teachers' ) .
 			', with their RosarioSIS permissions. You can view sections, rosters, students, attendance, grade books and final grades' .
@@ -156,7 +168,7 @@ function TeacherMcpInitialize( $params, $connector )
 			'Start with get_teaching_center or list_sections to find section (course_period_id) IDs. ' .
 			'Read before writing (get_attendance for code IDs, get_gradebook for assignment IDs) and tell the user what you changed. ' .
 			'Dates use the school\'s calendar date ("today" may differ from the real date). ' .
-			'Student data is confidential: share it only with people entitled to it.',
+			'Student data is confidential: share it only with people entitled to it.' . $requests ),
 	];
 }
 
@@ -272,13 +284,20 @@ function TeacherMcpActAs( $args, $connector )
 /**
  * Error from the Next functions, in words
  *
- * @param NextApiError $e Error.
+ * @param NextApiError $e     Error.
+ * @param bool         $owner Tool run as the connector's owner.
  *
  * @return string
  */
-function TeacherMcpNextErrorText( NextApiError $e )
+function TeacherMcpNextErrorText( NextApiError $e, $owner = false )
 {
-	$messages = [
+	$messages = $owner ? [
+		'student_not_found' => 'Student not found: not enrolled in the school this school year (see search_students).',
+		'section_not_found' => 'Section not found among the student\'s courses this school year (see get_student_grades).',
+		'not_allowed' => 'The connector\'s owner is not allowed to do this in RosarioSIS (profile permissions).',
+	] : [];
+
+	$messages += [
 		'section_not_found' => 'Section not found among this teacher\'s sections this school year (check course_period_id and teacher_id).',
 		'student_not_found' => 'Student not found among this teacher\'s students.',
 		'assignment_not_found' => 'Assignment not found in this section and quarter (check assignment_id and marking_period_id).',
@@ -332,10 +351,14 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	{
 		$all = TeacherMcpTools();
 
+		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests' ];
+
 		return isset( $all[ $name ] ) ?
 			TeacherMcpRpcResult( $id, [
 				'content' => [ [ 'type' => 'text', 'text' => 'This connection is not allowed to ' .
-					( $all[ $name ]['write'] === 'attendance' ? 'take attendance' : 'change grades' ) .
+					( ! empty( $all[ $name ]['owner'] ) ? TeacherMcpOwnerPermissions()[ $all[ $name ]['owner'] ]['what'] :
+						( empty( $connector['TEACHER_IDS'] ) ? 'act as a teacher (it has none)' :
+							$what[ $all[ $name ]['write'] ] ) ) .
 					'. The connector\'s owner can allow it on the Claude connectors page in Next.' ] ],
 				'isError' => true,
 			] ) :
@@ -355,7 +378,11 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 
 	try
 	{
-		if ( ! isset( $tool['teacher'] ) || $tool['teacher'] !== false )
+		if ( ! empty( $tool['owner'] ) )
+		{
+			TeacherMcpActAsOwner( $connector, $tool );
+		}
+		elseif ( ! isset( $tool['teacher'] ) || $tool['teacher'] !== false )
 		{
 			TeacherMcpActAs( $args, $connector );
 		}
@@ -381,7 +408,7 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	}
 	catch ( NextApiError $e )
 	{
-		$text = TeacherMcpNextErrorText( $e );
+		$text = TeacherMcpNextErrorText( $e, ! empty( $tool['owner'] ) );
 
 		$is_error = true;
 	}

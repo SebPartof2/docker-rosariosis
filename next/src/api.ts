@@ -948,6 +948,10 @@ export interface Connector {
   teachers: { id: number; name: string }[];
   canGrades: boolean;
   canAttendance: boolean;
+  /** Course request tools (administrators' connectors), run as the owner. */
+  canRequests: boolean;
+  /** Student profile and grade tools (administrators' connectors), run as the owner. */
+  canStudents: boolean;
   createdAt: string;
   lastUsedAt: string | null;
   /** Claude holds a valid token. */
@@ -971,6 +975,8 @@ export interface ConnectorInput {
   teacherIds: number[];
   canGrades: boolean;
   canAttendance: boolean;
+  canRequests: boolean;
+  canStudents: boolean;
 }
 
 /** Answer of a change that makes a client secret (shown once). */

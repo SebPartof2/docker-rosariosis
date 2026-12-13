@@ -22,8 +22,9 @@ class TeacherMcpToolError extends Exception
 /**
  * Tool definitions
  *
- * write: null (read), 'attendance' or 'grades' (connector permission needed).
+ * write: null (read), 'attendance', 'grades' or 'requests' (connector permission needed).
  * teacher: false when the tool needs no teacher.
+ * owner: runs as the connector's owner (course requests, Requests.fnc.php).
  *
  * @return array
  */
@@ -344,7 +345,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	];
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools();
 }
 
 /**
@@ -358,10 +359,67 @@ function TeacherMcpConnectorTools( $connector )
 {
 	return array_filter( TeacherMcpTools(), function( $tool ) use ( $connector )
 	{
+		if ( ! empty( $tool['owner'] ) )
+		{
+			// Administrators' tools: only with their permission.
+			return isset( TeacherMcpConnectorOwnerPermissions( $connector )[ $tool['owner'] ] );
+		}
+
+		if ( empty( $connector['TEACHER_IDS'] )
+			&& ( ! isset( $tool['teacher'] ) || $tool['teacher'] !== false ) )
+		{
+			// Course requests only: no teacher to act as.
+			return false;
+		}
+
 		return empty( $tool['write'] )
+			|| $tool['write'] === 'requests'
 			|| ( $tool['write'] === 'grades' && $connector['CAN_GRADES'] === 'Y' )
 			|| ( $tool['write'] === 'attendance' && $connector['CAN_ATTENDANCE'] === 'Y' );
 	} );
+}
+
+/**
+ * Act as the connector's owner, for an administrator's tool
+ *
+ * The owner must be an administrator allowed in the permission's RosarioSIS
+ * program (use to read, edit to write).
+ *
+ * @param array $connector Connector.
+ * @param array $tool      Tool definition (owner: permission key).
+ *
+ * @throws TeacherMcpToolError
+ */
+function TeacherMcpActAsOwner( $connector, $tool )
+{
+	global $_ROSARIO;
+
+	$permission = TeacherMcpOwnerPermissions()[ $tool['owner'] ];
+
+	$_SESSION['STAFF_ID'] = (int) $connector['OWNER_STAFF_ID'];
+
+	unset( $_ROSARIO['User'] );
+
+	if ( User( 'PROFILE' ) !== 'admin' )
+	{
+		throw new TeacherMcpToolError( 'Only a connector made by an administrator can ' . $permission['what'] . '.' );
+	}
+
+	NextApiEnsureContext();
+
+	if ( ! UserSchool() )
+	{
+		throw new TeacherMcpToolError( 'The connector\'s owner has no school this school year.' );
+	}
+
+	$write = ! empty( $tool['write'] ) && $permission['write'];
+
+	if ( ! AllowUse( $permission['program'] )
+		|| ( $write && ! AllowEdit( $permission['program'] ) ) )
+	{
+		throw new TeacherMcpToolError( 'The connector\'s owner is not allowed to ' . ( $write ? 'edit' : 'view' ) . ' ' .
+			$permission['program_title'] . ' in RosarioSIS.' );
+	}
 }
 
 /**
@@ -463,6 +521,8 @@ function TeacherMcpToolListTeachers( $args, $connector )
 		'teachers' => $teachers,
 		'can_take_attendance' => $connector['CAN_ATTENDANCE'] === 'Y',
 		'can_edit_grades' => $connector['CAN_GRADES'] === 'Y',
+		'can_edit_course_requests' => $connector['CAN_REQUESTS'] === 'Y',
+		'can_view_student_profiles_and_grades' => $connector['CAN_STUDENTS'] === 'Y',
 		'school_year' => (int) Config( 'SYEAR' ) . '-' . ( (int) Config( 'SYEAR' ) + 1 ),
 		'today' => DBDate(),
 	];
