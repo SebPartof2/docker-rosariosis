@@ -148,7 +148,7 @@ export function CategoriesDialog({
   const err = (f: string) => errors[f] && <span className="ferr">{errors[f]}</span>;
 
   const editRow = (d: Draft) => (
-    <tr key={d.id || 'new'} className="cat-edit">
+    <tr key={`edit-${d.id || 'new'}`} className="cat-edit">
       <td>
         <div className="cat-color">
           <input type="color" aria-label="Color" value={d.color || '#9e9e9e'} onChange={(e) => setDraft({ ...d, color: e.target.value })} />
@@ -188,7 +188,7 @@ export function CategoriesDialog({
   );
 
   return (
-    <Dialog title={`Categories · ${gb.section.courseTitle}`} onClose={onClose} width={720} footer={<><span className="grow" /><button className="btn" onClick={onClose}>Done</button></>}>
+    <Dialog title={`Categories · ${gb.section.courseTitle}`} onClose={onClose} width={720} footer={<><span className="grow" /><button type="button" className="btn" onClick={onClose}>Done</button></>}>
       <form id="catform" onSubmit={save} noValidate />
       {error && (
         <div className="notice err" role="alert">
@@ -251,7 +251,7 @@ export function CategoriesDialog({
             draft?.id === t.id ? (
               editRow(draft)
             ) : (
-              <tr key={t.id}>
+              <tr key={`row-${t.id}`}>
                 <td>
                   <span className="cat-swatch" style={{ background: t.color ?? 'transparent' }} />
                 </td>
@@ -265,20 +265,20 @@ export function CategoriesDialog({
                 <td className="acts">
                   {confirmDelete === t.id ? (
                     <>
-                      <button className="btn danger" onClick={() => remove(t)} disabled={busy}>
+                      <button type="button" className="btn danger" onClick={() => remove(t)} disabled={busy}>
                         Delete
                       </button>
-                      <button className="btn" onClick={() => setConfirmDelete(null)} disabled={busy}>
+                      <button type="button" className="btn" onClick={() => setConfirmDelete(null)} disabled={busy}>
                         Keep
                       </button>
                     </>
                   ) : (
                     t.own && (
                       <>
-                        <button className="btn link" onClick={() => edit(toDraft(t))} disabled={busy}>
+                        <button type="button" className="btn link" onClick={() => edit(toDraft(t))} disabled={busy}>
                           Edit
                         </button>
-                        <button
+                        <button type="button"
                           className="btn link"
                           onClick={() => {
                             setConfirmDelete(t.id);
@@ -314,7 +314,7 @@ export function CategoriesDialog({
       </table>
 
       {!draft && (
-        <button className="btn link" style={{ marginTop: 10 }} onClick={() => edit({ id: 0, title: '', sortOrder: '', color: '', percent: '' })} disabled={busy}>
+        <button type="button" className="btn link" style={{ marginTop: 10 }} onClick={() => edit({ id: 0, title: '', sortOrder: '', color: '', percent: '' })} disabled={busy}>
           + Add category
         </button>
       )}

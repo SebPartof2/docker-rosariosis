@@ -153,22 +153,22 @@ export function AssignmentDialog({
             <span className="grow" style={{ color: '#c62828' }}>
               Delete this assignment{detail?.grades ? ` and its ${detail.grades} grade${detail.grades > 1 ? 's' : ''}` : ''}? This cannot be undone.
             </span>
-            <button className="btn" onClick={() => setConfirmDelete(false)} disabled={busy}>
+            <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={busy}>
               Keep it
             </button>
-            <button className="btn danger" onClick={remove} disabled={busy}>
+            <button type="button" className="btn danger" onClick={remove} disabled={busy}>
               {busy ? 'Deleting…' : 'Delete'}
             </button>
           </>
         ) : (
           <>
             {!isNew && (
-              <button className="btn" onClick={() => setConfirmDelete(true)} disabled={busy || !detail}>
+              <button type="button" className="btn" onClick={() => setConfirmDelete(true)} disabled={busy || !detail}>
                 Delete
               </button>
             )}
             <span className="grow" />
-            <button className="btn" onClick={onClose} disabled={busy}>
+            <button type="button" className="btn" onClick={onClose} disabled={busy}>
               Cancel
             </button>
             <button className="btn primary" type="submit" form="asgform" disabled={busy || (!isNew && !detail)}>

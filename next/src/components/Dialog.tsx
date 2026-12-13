@@ -45,7 +45,7 @@ export function Dialog({
       <div ref={box} className={`dlg${side ? ' side' : ''}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} style={width ? { width } : undefined}>
         <div className="dlg-hdr">
           <h2>{title}</h2>
-          <button className="dlg-x" aria-label="Close" onClick={onClose}>
+          <button type="button" className="dlg-x" aria-label="Close" onClick={onClose}>
             <Icon name="close" size={22} />
           </button>
         </div>
