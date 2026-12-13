@@ -162,10 +162,12 @@ RUN for p in /tmp/patches/*.patch; do \
 # None of these add-ons publish tags, so these pin a branch. Replace with commit
 # SHAs once you have ones you trust:
 #   docker build --build-arg REST_API_REF=<sha> --build-arg STUDENTS_IMPORT_REF=<sha> \
-#                --build-arg STAFF_PARENTS_IMPORT_REF=<sha> .
+#                --build-arg STAFF_PARENTS_IMPORT_REF=<sha> \
+#                --build-arg ABSENT_FIRST_ABSENCE_REF=<sha> .
 ARG REST_API_REF=master
 ARG STUDENTS_IMPORT_REF=master
 ARG STAFF_PARENTS_IMPORT_REF=master
+ARG ABSENT_FIRST_ABSENCE_REF=master
 
 # REST_API is a *plugin* -> plugins/
 RUN dest=/usr/src/rosariosis/plugins/REST_API; \
@@ -190,6 +192,15 @@ RUN dest=/usr/src/rosariosis/modules/Staff_Parents_Import; \
     | tar xz --strip-components=1 -C "$dest"; \
     echo "--- Staff_Parents_Import contents ---"; ls -la "$dest"; \
     test -n "$(ls -A "$dest")" || { echo "ERROR: Staff_Parents_Import extracted empty" >&2; exit 1; }
+
+# Absent_for_the_Day_on_First_Absence is a *plugin* -> plugins/
+# Marks a student absent for the whole day once any period is absent.
+RUN dest=/usr/src/rosariosis/plugins/Absent_for_the_Day_on_First_Absence; \
+    mkdir -p "$dest"; \
+    curl -fsSL "https://gitlab.com/francoisjacquet/Absent_for_the_Day_on_First_Absence/-/archive/${ABSENT_FIRST_ABSENCE_REF}/Absent_for_the_Day_on_First_Absence-${ABSENT_FIRST_ABSENCE_REF}.tar.gz" \
+    | tar xz --strip-components=1 -C "$dest"; \
+    echo "--- Absent_for_the_Day_on_First_Absence contents ---"; ls -la "$dest"; \
+    test -f "$dest/functions.php" || { echo "ERROR: Absent_for_the_Day_on_First_Absence missing functions.php" >&2; exit 1; }
 
 # Our own add-ons, developed in this repo under modules/ and plugins/.
 # COPY merges into the existing dirs, so core modules are left untouched.
