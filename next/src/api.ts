@@ -604,6 +604,63 @@ export interface StudentCourseBreakdown {
   }[];
 }
 
+// Admin: on track ---------------------------------------------------------------
+
+export interface OnTrackClass {
+  coursePeriodId: number;
+  period: string | null;
+  courseTitle: string;
+  subject: string;
+  sectionCode: string;
+  teacher: string;
+  teacherShort: string;
+  /** posted: report card grade; gradebook: the teacher's grade book now; null: no grade yet. */
+  source: 'posted' | 'gradebook' | null;
+  letter: string | null;
+  percent: number | null;
+  gpa: number | null;
+  /** The grade earns no credit (GPA value 0 or below the scale's minimum passing grade). */
+  failing: boolean;
+  /** Due assignments with no grade (counted as 0). */
+  missing: number;
+}
+
+export interface OnTrackStudent {
+  studentId: number;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameSuffix: string;
+  /** Mean of the classes' percents. */
+  average: number | null;
+  gpa: number | null;
+  graded: number;
+  failing: number;
+  missing: number;
+  classes: OnTrackClass[];
+}
+
+export interface OnTrackGradeLevel {
+  id: number;
+  title: string;
+  shortName: string;
+  students: number;
+  /** 8th or 12th. */
+  key: boolean;
+  number: number | null;
+}
+
+export interface OnTrack {
+  gradeLevels: OnTrackGradeLevel[];
+  gradeLevel: OnTrackGradeLevel | null;
+  markingPeriod: MarkingPeriod;
+  markingPeriods: MarkingPeriod[];
+  currentMarkingPeriodId: number;
+  showPercent: boolean;
+  showLetter: boolean;
+  students: OnTrackStudent[];
+}
+
 export const api = {
   session: () => request<Session>('GET', 'session'),
   teachingCenter: (date?: string) => request<TeachingCenter>('GET', 'teaching-center', { date }),
@@ -648,6 +705,7 @@ export const api = {
   studentProfile: (id: number) => request<StudentProfile>('GET', 'student-profile', { id }),
   studentGrades: (id: number, mp?: number) => request<StudentGrades>('GET', 'student-grades', { id, mp }),
   studentCourse: (id: number, cp: number, mp: number) => request<StudentCourseBreakdown>('GET', 'student-course', { id, cp, mp }),
+  onTrack: (grade?: number, mp?: number) => request<OnTrack>('GET', 'on-track', { grade, mp }),
 };
 
 /**

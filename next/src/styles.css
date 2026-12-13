@@ -566,3 +566,43 @@ table.list.stu-rc thead th.term { background: #d5d5d5; }
   .stu-name { font-size: 20px; }
   table.list.stu-sched td, table.list.stu-grades td, table.list.stu-rc td { padding: 8px 8px; }
 }
+
+/* ---------- On Track (admin) ---------- */
+.ot-summary b.low { color: #c62828; }
+.ot-show { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
+.ot-show .lbl { font-weight: 700; font-size: 14px; }
+.ot-seg { background: #fff; }
+.ot-seg button { height: 36px; font-weight: 400; font-size: 14px; }
+.ot-n { display: inline-block; min-width: 22px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #e0e0e0; color: var(--ink); font-size: 12px; font-weight: 700; text-align: center; }
+.ot-n.bad { background: #c62828; color: #fff; }
+.ot-n.warn { background: #e08a00; color: #fff; }
+.seg button[aria-pressed='true'] .ot-n { background: #fff; color: var(--link); }
+.ot-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.ot-main { overflow: hidden; }
+table.list.ot-tbl td { padding: 7px 12px; vertical-align: middle; }
+table.list.ot-tbl th { padding: 0; }
+table.list.ot-tbl th:not(:has(.th-sort)) { padding: 10px 12px; }
+.th-sort { width: 100%; padding: 10px 12px; border: 0; background: none; font-size: 13px; font-weight: 700; text-align: inherit; white-space: nowrap; }
+table.list .num .th-sort, table.list th.num .th-sort { text-align: right; }
+table.list.ot-tbl tr.clickable:hover td, table.list.ot-tbl tr.open td { background: #f3f8fd; }
+.ot-sub { font-size: 12px; }
+.ot-ok { display: inline-flex; align-items: center; gap: 4px; color: #3d5f10; font-size: 13px; }
+.ot-fails { display: flex; flex-wrap: wrap; gap: 4px; }
+.ot-fail { padding: 1px 7px; border-radius: 3px; background: #fdecea; border: 1px solid #f1a9a0; color: #8e1c1c; font-size: 12px; white-space: nowrap; }
+td.warn-n { color: #a15c00; font-weight: 700; }
+table.list.ot-tbl tr.ot-detail-row > td { padding: 0 12px 12px 44px; background: #f3f8fd; border-bottom: 1px solid #cfdceb; }
+table.list.ot-classes { background: #fff; border: 1px solid #d6d6d6; }
+table.list.ot-classes tr.failing td { background: #fff6f5; }
+table.list.ot-classes th.num { text-align: right; }
+table.list.ot-courses td { padding: 8px 12px; vertical-align: middle; }
+table.list.ot-courses tr.clickable:hover td { background: #f7f7f7; }
+@media (max-width: 1100px) {
+  .ot-layout { grid-template-columns: 1fr; }
+  .ot-side { order: -1; }
+}
+@media (max-width: 700px) {
+  .ot-seg button { flex: 1 1 45%; }
+  table.list.ot-tbl tr.ot-detail-row > td { padding: 0 6px 10px; }
+  table.list.ot-tbl td { padding: 7px 6px; }
+  .th-sort { padding: 10px 6px; }
+}

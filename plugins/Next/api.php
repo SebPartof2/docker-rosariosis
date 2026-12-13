@@ -33,6 +33,7 @@
  * GET  api.php?action=student-profile&id=ID
  * GET  api.php?action=student-grades&id=ID[&mp=ID]
  * GET  api.php?action=student-course&id=ID&cp=ID[&mp=ID]
+ * GET  api.php?action=on-track[&grade=ID][&mp=ID]
  *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
@@ -117,7 +118,7 @@ $action = isset( $_GET['action'] ) ? (string) $_GET['action'] : '';
 require_once __DIR__ . '/includes/FirstLogin.fnc.php';
 
 // Admin actions; every other action except session and first-login is for teachers.
-$admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course' ];
+$admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course', 'on-track' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -337,6 +338,14 @@ switch ( $method . ' ' . $action )
 			NextApiIntParam( 'cp' ),
 			NextApiIntParam( 'mp' )
 		) );
+
+	case 'GET on-track':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/OnTrack.fnc.php';
+
+		NextApiSend( 200, NextOnTrack( NextApiIntParam( 'grade' ), NextApiIntParam( 'mp' ) ) );
 
 	default:
 

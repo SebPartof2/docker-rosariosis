@@ -11,6 +11,7 @@ import { FinalGradesPage } from './pages/FinalGrades';
 import { MasterSchedulePage } from './pages/MasterSchedule';
 import { ConnectorsPage } from './pages/Connectors';
 import { StudentProfilePage, StudentSearchPage } from './pages/Students';
+import { OnTrackPage } from './pages/OnTrack';
 import { Avatar } from './components/StudentCard';
 import { loadZxcvbn } from './zxcvbn';
 
@@ -422,6 +423,7 @@ function lastLogin(ts: string): string {
 const ADMIN_NAV = [
   { page: '', title: 'Master Schedule' },
   { page: 'students', title: 'Students' },
+  { page: 'on-track', title: 'On Track' },
 ] as const;
 
 const CONNECTORS_NAV = { page: 'connectors', title: 'Claude Connectors' } as const;
@@ -536,6 +538,16 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         q={route.query.get('q') ?? ''}
         grade={Number(route.query.get('grade')) || 0}
         inactive={route.query.get('inactive') === '1'}
+      />
+    );
+  else if (session.user.profile === 'admin' && page === 'on-track')
+    content = (
+      <OnTrackPage
+        grade={Number(route.query.get('grade')) || undefined}
+        mp={Number(route.query.get('mp')) || undefined}
+        show={route.query.get('show') ?? 'all'}
+        course={Number(route.query.get('course')) || undefined}
+        sort={route.query.get('sort') ?? 'name'}
       />
     );
   else if (session.user.profile === 'admin')

@@ -51,6 +51,13 @@ where it has them:
   The per-course breakdown (categories, weights, every assignment of the quarter)
   is calculated as the course's teacher (`NextAsTeacher()`), so it matches their
   Gradebook. Report card grades are the posted `student_report_card_grades`.
+- On Track (admin, read-only): a grade level's students (8th and 12th offered
+  first) for a quarter, needs Students > Student Info and Grades > Student Grades.
+  Each class's grade is the posted quarter grade, else the teacher's grade book
+  total now (one `FinalGradesQtrOrProCalculate()` per section, as its teacher).
+  Failing follows Input Final Grades' credit rule: the grade's GPA value is 0 or
+  below the scale's Minimum Passing Grade (grades without a GPA value, like N/A,
+  are not failing). Missing work counts due assignments with no grade.
 
 - First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
   show its first-login form after sign-in (Force password change on first login,
