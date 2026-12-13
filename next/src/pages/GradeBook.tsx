@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, classicUrl, type Gradebook, type GbStudent, type SectionSummary } from '../api';
 import { Page } from '../App';
 import { AssignmentDialog } from '../components/AssignmentDialog';
+import { CategoriesDialog } from '../components/CategoriesDialog';
 import { StudentCard } from '../components/StudentCard';
 import { byLastName, lastFirst, md, mdy, pct, points } from '../format';
 import { Icon } from '../icons';
@@ -28,6 +29,7 @@ export function GradeBookPage({ coursePeriodId, mp: mpParam }: { coursePeriodId:
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [categories, setCategories] = useState(false);
   const [card, setCard] = useState<number | null>(null);
   const inputs = useRef(new Map<string, HTMLInputElement>());
 
@@ -167,6 +169,12 @@ export function GradeBookPage({ coursePeriodId, mp: mpParam }: { coursePeriodId:
     setMessage({ kind: 'ok', text });
   }
 
+  function categoriesChanged(g: Gradebook, text: string, deletedTypeId?: number) {
+    setData(g);
+    if (deletedTypeId && typeFilter === deletedTypeId) setTypeFilter(0);
+    setMessage({ kind: 'ok', text });
+  }
+
   return (
     <Page title="Grade Book">
       <div className="panel pad" style={{ marginBottom: 12 }}>
@@ -231,6 +239,11 @@ export function GradeBookPage({ coursePeriodId, mp: mpParam }: { coursePeriodId:
           {canAdd && (
             <button className="btn link" onClick={() => setEditing(0)}>
               + Add Assignment
+            </button>
+          )}
+          {gb.canManageTypes && (
+            <button className="btn" onClick={() => setCategories(true)}>
+              Categories{gb.weighted ? ' & weights' : ''}
             </button>
           )}
           {gb.canFinalGrades && (
@@ -481,6 +494,7 @@ export function GradeBookPage({ coursePeriodId, mp: mpParam }: { coursePeriodId:
         </span>
         <span style={{ color: '#757575' }}>Type 85% to enter a percent, or a letter grade. Enter moves down.</span>
       </div>
+      {categories && <CategoriesDialog gradebook={gb} onClose={() => setCategories(false)} onChanged={categoriesChanged} />}
       {editing !== null && <AssignmentDialog gradebook={gb} assignmentId={editing} onClose={() => setEditing(null)} onSaved={assignmentSaved} />}
       {card !== null && <StudentCard studentId={card} coursePeriodId={coursePeriodId} onClose={() => setCard(null)} />}
     </Page>

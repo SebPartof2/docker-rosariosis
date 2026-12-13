@@ -175,13 +175,40 @@ export interface Gradebook {
   editable: boolean;
   canManageAssignments: boolean;
   canFinalGrades: boolean;
+  /** Add, edit and delete categories (Grades > Assignments). */
+  canManageTypes: boolean;
+  /** Turn "Weight grades" on or off (Grades > Configuration, not overridden by administrators). */
+  canConfigure: boolean;
   weighted: boolean;
   weightAssignments: boolean;
   showPercent: boolean;
   showLetter: boolean;
-  types: { id: number; title: string; color: string | null; percent: number | null }[];
+  types: GbType[];
   assignments: GbAssignment[];
   students: GbStudent[];
+}
+
+export interface GbType {
+  id: number;
+  title: string;
+  color: string | null;
+  /** Fraction of the final grade (0.2 = 20%), when set. */
+  percent: number | null;
+  sortOrder: number | null;
+  /** The teacher's own category (others: a co-teacher's, read-only). */
+  own: boolean;
+  /** Assignments in it, every quarter and section: only an empty category can be deleted. */
+  assignments: number;
+}
+
+export interface AssignmentTypeInput {
+  coursePeriodId: number;
+  markingPeriodId: number;
+  id: number;
+  title: string;
+  sortOrder: string;
+  color: string;
+  percent: string;
 }
 
 export interface AssignmentDetail {
@@ -418,6 +445,11 @@ export const api = {
     grades: { studentId: number; assignmentId: number; points?: string; comment?: string }[];
   }) => request<Gradebook>('POST', 'gradebook', {}, body),
   assignment: (cp: number, mp: number, id: number) => request<{ assignment: AssignmentDetail }>('GET', 'assignment', { cp, mp, id }),
+  saveAssignmentType: (body: AssignmentTypeInput) => request<{ typeId: number; gradebook: Gradebook }>('POST', 'assignment-type', {}, body),
+  deleteAssignmentType: (coursePeriodId: number, markingPeriodId: number, id: number) =>
+    request<Gradebook>('POST', 'assignment-type-delete', {}, { coursePeriodId, markingPeriodId, id }),
+  saveGradebookWeight: (coursePeriodId: number, markingPeriodId: number, weighted: boolean) =>
+    request<Gradebook>('POST', 'gradebook-weight', {}, { coursePeriodId, markingPeriodId, weighted }),
   saveAssignment: (body: AssignmentInput) => request<{ assignmentId: number; gradebook: Gradebook }>('POST', 'assignment', {}, body),
   deleteAssignment: (body: { coursePeriodId: number; markingPeriodId: number; id: number }) =>
     request<Gradebook>('POST', 'assignment-delete', {}, body),

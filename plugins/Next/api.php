@@ -17,6 +17,9 @@
  * GET  api.php?action=assignment&cp=ID&mp=ID&id=ID
  * POST api.php?action=assignment        { coursePeriodId, markingPeriodId, id, title, ... }
  * POST api.php?action=assignment-delete { coursePeriodId, markingPeriodId, id }
+ * POST api.php?action=assignment-type   { coursePeriodId, markingPeriodId, id, title, sortOrder, color, percent }
+ * POST api.php?action=assignment-type-delete { coursePeriodId, markingPeriodId, id }
+ * POST api.php?action=gradebook-weight  { coursePeriodId, markingPeriodId, weighted }
  * GET  api.php?action=final-grades&cp=ID[&mp=ID]
  * POST api.php?action=final-grades      { coursePeriodId, markingPeriodId, grades }
  * GET  api.php?action=roster&cp=ID
@@ -216,6 +219,30 @@ switch ( $method . ' ' . $action )
 		require_once __DIR__ . '/includes/Assignments.fnc.php';
 
 		NextApiSend( 200, NextAssignmentDelete( NextApiJsonBody() ) );
+
+	case 'POST assignment-type':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/AssignmentTypes.fnc.php';
+
+		NextApiSend( 200, NextAssignmentTypeSave( NextApiJsonBody() ) );
+
+	case 'POST assignment-type-delete':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/AssignmentTypes.fnc.php';
+
+		NextApiSend( 200, NextAssignmentTypeDelete( NextApiJsonBody() ) );
+
+	case 'POST gradebook-weight':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/AssignmentTypes.fnc.php';
+
+		NextApiSend( 200, NextGradebookWeightSave( NextApiJsonBody() ) );
 
 	case 'GET final-grades':
 

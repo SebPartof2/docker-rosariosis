@@ -433,3 +433,32 @@ table.ms tfoot td span { color: var(--ink-2); font-size: 12px; }
   table.ms .ms-rowhdr { padding: 6px 8px; }
   .ms-filters .field, .ms-filters .select, .ms-filters select, .ms-filters .input { width: 100% !important; }
 }
+
+/* Grade book categories */
+.cat-weight { padding: 12px 14px; margin-bottom: 14px; background: #f6f6f6; border: 1px solid #e0e0e0; border-radius: 4px; }
+.cat-weight .check { align-items: flex-start; }
+.cat-weight .check input { margin-top: 3px; }
+.cat-weight b { display: block; font-size: 15px; }
+.cat-weight .hint { display: block; margin-top: 2px; }
+table.cat-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.cat-tbl th { background: #e0e0e0; font-size: 13px; font-weight: 700; text-align: left; padding: 8px 10px; }
+table.cat-tbl td { padding: 7px 10px; border-bottom: 1px solid #e3e3e3; vertical-align: middle; }
+table.cat-tbl tfoot td { border-bottom: 0; border-top: 2px solid #d0d0d0; font-weight: 700; }
+table.cat-tbl tfoot td.muted { font-weight: 400; }
+table.cat-tbl .num { text-align: right; }
+table.cat-tbl .muted { color: var(--muted); }
+table.cat-tbl .acts { text-align: right; white-space: nowrap; }
+table.cat-tbl .acts .btn + .btn { margin-left: 6px; }
+table.cat-tbl .input { width: 100%; height: 34px; }
+table.cat-tbl .cat-edit td { background: #f3f8fd; vertical-align: top; }
+table.cat-tbl .cat-edit .num .input { text-align: right; }
+table.cat-tbl .ferr { display: block; text-align: left; font-size: 12px; }
+.cat-pct { display: flex; align-items: center; gap: 4px; }
+.cat-swatch { display: inline-block; width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.18); vertical-align: middle; }
+.cat-color { display: flex; align-items: center; gap: 6px; }
+.cat-color input[type='color'] { width: 40px; height: 32px; padding: 0 2px; border: 1px solid #bdbdbd; border-radius: 4px; background: #fff; }
+.cat-missing { color: #c62828; }
+.cat-ok { color: #2e7d32; }
+.tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: #ececec; color: var(--muted); font-size: 12px; }
+table.cat-tbl .acts .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.cat-swatch[style*='transparent'] { border-style: dashed; }

@@ -168,6 +168,9 @@ function NextGradebook( $course_period_id, $mp_id = 0 )
 		'editable' => _nextGradebookEditable( $mp_id ),
 		'canManageAssignments' => AllowUse( 'Grades/Assignments.php' ),
 		'canFinalGrades' => AllowUse( 'Grades/InputFinalGrades.php' ),
+		'canManageTypes' => AllowUse( 'Grades/Assignments.php' ),
+		// "Weight grades" is the teacher's Grades > Configuration setting, unless administrators set it.
+		'canConfigure' => AllowUse( 'Grades/Configuration.php' ) && ! Config( 'GRADEBOOK_CONFIG_ADMIN_OVERRIDE' ),
 		'weighted' => ! empty( $config['WEIGHT'] ),
 		'weightAssignments' => ! empty( $config['WEIGHT_ASSIGNMENTS'] ),
 		// RosarioSIS "Grades > Configuration": >= 0 shows percent, <= 0 shows letter.
@@ -180,6 +183,11 @@ function NextGradebook( $course_period_id, $mp_id = 0 )
 				'title' => $type['TITLE'],
 				'color' => $type['COLOR'],
 				'percent' => $type['FINAL_GRADE_PERCENT'] === null ? null : (float) $type['FINAL_GRADE_PERCENT'],
+				'sortOrder' => $type['SORT_ORDER'] === null ? null : (float) $type['SORT_ORDER'],
+				// Only the teacher's own categories can be edited (others: a co-teacher's, used here).
+				'own' => (int) $type['STAFF_ID'] === (int) User( 'STAFF_ID' ),
+				// Every quarter and section: a category with assignments can not be deleted.
+				'assignments' => (int) $type['ASSIGNMENTS'],
 			];
 		}, $types ) ),
 		'assignments' => array_values( array_map( function( $a )
@@ -534,7 +542,8 @@ function _nextGradebookEditable( $mp_id )
  */
 function _nextGradebookTypes( $section, $mp_id )
 {
-	$types_RET = DBGet( "SELECT ASSIGNMENT_TYPE_ID,TITLE,FINAL_GRADE_PERCENT,COLOR
+	$types_RET = DBGet( "SELECT ASSIGNMENT_TYPE_ID,TITLE,FINAL_GRADE_PERCENT,COLOR,SORT_ORDER,STAFF_ID,
+		(SELECT COUNT(1) FROM gradebook_assignments WHERE ASSIGNMENT_TYPE_ID=gt.ASSIGNMENT_TYPE_ID) AS ASSIGNMENTS
 		FROM gradebook_assignment_types gt
 		WHERE (STAFF_ID='" . User( 'STAFF_ID' ) . "'
 			OR EXISTS(SELECT 1 FROM gradebook_assignments

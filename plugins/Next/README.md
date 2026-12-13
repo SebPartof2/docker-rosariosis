@@ -21,6 +21,12 @@ where it has them:
 - Assignments: `modules/Grades/Assignments.php` (add, edit, delete with its
   grades, file and online submissions; new categories; its hooks). Not in Next:
   the file upload, and the description editor (plain text).
+- Categories (assignment types): `modules/Grades/Assignments.php` (title, sort
+  order, color, percent of final grade; the teacher's own, per course; only an
+  empty category can be deleted; a percent change recalculates final grades when
+  automatic final grades are on). "Weight grades by category" is the teacher's
+  Grades > Configuration `WEIGHT` setting, for all of their sections; read-only
+  when administrators override the gradebook configuration.
 - Final grades: `modules/Grades/InputFinalGrades.php` (grade posting dates,
   letter / percent / GPA / credits, `grades_completed`, class rank). Not in Next:
   report card comment codes. "Complete" means every student on the roster has a
