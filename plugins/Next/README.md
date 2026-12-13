@@ -3,7 +3,8 @@
 JSON API for the Next portal, the app served at `/next/` (source in `next/`).
 
 - Endpoint: `plugins/Next/api.php?action=...` (actions listed at the top of the file).
-- Auth: the RosarioSIS session cookie; teachers only for now.
+- Auth: the RosarioSIS session cookie. Teacher and admin profiles; each action
+  is for one of them (admin actions are listed in `$admin_actions` in `api.php`).
 - Writes (POST) need the `X-CSRF-Token` header (token from `action=session`).
 - The API answers only when the plugin is activated in
   School > Configuration > Plugins.
@@ -26,6 +27,12 @@ where it has them:
   grade (the classic screen checks the last student saved only).
 - Student card: students in the teacher's sections only; photo and contacts
   follow the teacher profile's Student Info tab permissions.
+- Master schedule (admin, read-only): needs access to Scheduling > Courses.
+  Sections whose marking period overlaps the chosen term (FY, semester or
+  quarter); seats counted on the sim date moved into that term, as `calcSeats0()`
+  does. The roster needs Students > Student Info or Scheduling > Schedule.
+  Double-booked slots (same teacher or room, a common day, overlapping terms)
+  are found in the app.
 
 Text from the JSON body goes through `NextApiText()` (`strip_tags()` and
 `DBEscapeString()`, as RosarioSIS does for `$_REQUEST`): `DBInsert()` and

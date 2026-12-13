@@ -371,3 +371,54 @@ table.list.compact tr.here td { background: #f3f8fd; }
 .with-icon svg { flex: none; opacity: .85; }
 .sched-icon { color: var(--ink-2); padding-right: 0 !important; vertical-align: top; }
 .sched-icon svg { display: block; margin-top: 1px; }
+
+/* Master schedule (admin) */
+.ms-filters { margin-bottom: 10px; }
+.ms-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; font-size: 14px; padding-top: 10px; border-top: 1px solid #e6e6e6; }
+.ms-conflict-note { display: inline-flex; align-items: center; gap: 6px; color: #b71c1c; font-weight: 700; }
+.ms-conflict-note .swatch { width: 14px; height: 14px; border: 2px solid #d32f2f; border-radius: 3px; background: #fdecea; }
+.ms-wrap { overflow: auto; max-height: calc(100vh - 290px); min-height: 320px; }
+table.ms { border-collapse: separate; border-spacing: 0; font-size: 13px; table-layout: fixed; width: calc(200px + var(--cols) * 184px); }
+table.ms th, table.ms td { border-right: 1px solid #e3e3e3; border-bottom: 1px solid #e3e3e3; vertical-align: top; }
+table.ms thead th { position: sticky; top: 0; z-index: 2; background: #e0e0e0; padding: 8px 10px; text-align: left; width: 184px; }
+table.ms thead th .ms-per { display: block; font-size: 15px; }
+table.ms thead th .ms-pertitle { display: block; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+table.ms thead th.ms-corner { left: 0; z-index: 3; width: 200px; vertical-align: bottom; }
+table.ms .ms-rowhdr { position: sticky; left: 0; z-index: 1; background: #fafafa; text-align: left; padding: 8px 10px; }
+table.ms .ms-rowhdr b { display: block; font-size: 14px; }
+table.ms .ms-rowhdr span { display: block; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+table.ms tbody td { padding: 4px; background: #fff; }
+table.ms tbody tr:hover td, table.ms tbody tr:hover .ms-rowhdr { background: #f6f9fc; }
+table.ms td.conflict { background: #fdecea !important; box-shadow: inset 0 0 0 2px #d32f2f; }
+table.ms tfoot td, table.ms tfoot th { position: sticky; bottom: 0; background: #f0f0f0; padding: 6px 10px; }
+table.ms tfoot th { z-index: 2; }
+table.ms tfoot td b { font-size: 14px; margin-right: 6px; }
+table.ms tfoot td span { color: var(--ink-2); font-size: 12px; }
+.ms-chip { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #d5d5d5; border-left: 4px solid #999; border-radius: 3px; padding: 4px 6px 5px; margin-bottom: 4px; line-height: 1.3; cursor: pointer; }
+.ms-chip:last-child { margin-bottom: 0; }
+.ms-chip:hover { border-color: #9fbfdd; background: #f7fbff; }
+.ms-chip:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.ms-chip-title { display: flex; align-items: center; gap: 5px; font-weight: 700; font-size: 13px; min-width: 0; }
+.ms-chip-title > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ms-chip-title svg { flex: none; color: var(--ink-2); }
+.ms-chip-sub { display: block; color: var(--ink-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-chip-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 11px; }
+.ms-seats { font-weight: 700; color: var(--ink-2); }
+.ms-seats.full { color: #c62828; }
+.ms-bar { flex: 1; max-width: 48px; height: 4px; background: #e6e6e6; border-radius: 2px; overflow: hidden; }
+.ms-bar span { display: block; height: 100%; }
+.ms-tag { padding: 0 4px; border: 1px solid #bdbdbd; border-radius: 2px; color: var(--ink-2); font-weight: 700; }
+.ms-panel h2 { margin: 0; font-size: 22px; font-weight: 500; }
+.ms-panel h3 { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.ms-panel-hdr { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.ms-facts { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 0 0 14px; font-size: 14px; }
+.ms-facts dt { font-weight: 700; color: var(--ink-2); }
+.ms-facts dd { margin: 0; }
+@media (max-width: 760px) {
+  .ms-wrap { max-height: none; }
+  table.ms thead th { width: 150px; }
+  table.ms { width: calc(128px + var(--cols) * 150px); }
+  table.ms thead th.ms-corner { width: 128px; }
+  table.ms .ms-rowhdr { padding: 6px 8px; }
+  .ms-filters .field, .ms-filters .select, .ms-filters select, .ms-filters .input { width: 100% !important; }
+}

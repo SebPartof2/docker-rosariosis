@@ -316,6 +316,77 @@ async function request<T>(method: 'GET' | 'POST', action: string, params: Record
   return data as T;
 }
 
+// Admin: master schedule ------------------------------------------------------
+
+export interface MsTerm {
+  id: number;
+  type: 'FY' | 'SEM' | 'QTR' | string;
+  title: string;
+  shortName: string;
+  parentId?: number | null;
+  startDate: string;
+  endDate: string;
+  current?: boolean;
+}
+
+export interface MsPeriod {
+  periodId: number;
+  title: string;
+  shortName: string;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface MsTeacher {
+  staffId: number;
+  title: string | null;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+}
+
+export interface MsSection {
+  coursePeriodId: number;
+  courseId: number;
+  courseTitle: string;
+  courseShortName: string;
+  subjectId: number;
+  subject: string;
+  sectionCode: string;
+  title: string;
+  room: string | null;
+  teacherId: number;
+  secondaryTeacherId: number | null;
+  totalSeats: number | null;
+  filledSeats: number;
+  seatsDate: string;
+  credits: number | null;
+  takesAttendance: boolean;
+  hasGrades: boolean;
+  genderRestriction: string | null;
+  term: MsTerm;
+  meetings: { periodId: number; days: string }[];
+}
+
+export interface MasterSchedule {
+  term: MsTerm;
+  terms: MsTerm[];
+  periods: MsPeriod[];
+  subjects: { subjectId: number; title: string }[];
+  teachers: MsTeacher[];
+  sections: MsSection[];
+  today: string;
+}
+
+export interface MasterSection {
+  section: MsSection;
+  teachers: MsTeacher[];
+  periods: MsPeriod[];
+  students: { studentId: number; firstName: string; middleName: string; lastName: string; nameSuffix: string; grade: string; startDate: string }[];
+  canSeeStudents: boolean;
+  classicUrl: string;
+}
+
 export const api = {
   session: () => request<Session>('GET', 'session'),
   teachingCenter: (date?: string) => request<TeachingCenter>('GET', 'teaching-center', { date }),
@@ -347,6 +418,8 @@ export const api = {
   }) => request<FinalGrades>('POST', 'final-grades', {}, body),
   student: (id: number, cp?: number) => request<StudentCard>('GET', 'student', { id, cp }),
   roster: (cp: number) => request<Roster>('GET', 'roster', { cp }),
+  masterSchedule: (mp?: number) => request<MasterSchedule>('GET', 'master-schedule', { mp }),
+  masterSection: (cp: number, mp?: number) => request<MasterSection>('GET', 'master-section', { cp, mp }),
 };
 
 /**

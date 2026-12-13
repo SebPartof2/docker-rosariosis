@@ -10,7 +10,8 @@ python dev/seed.py | docker compose -f dev/docker-compose.yml exec -T db psql -q
 ```
 
 Then open http://localhost:8095/next/ and sign in as `teacher` / `teacher`
-(Dana Whitaker). Classic RosarioSIS is at http://localhost:8095 (`admin` / `admin` too).
+(Dana Whitaker), or as `admin` / `admin` for the master schedule. Classic
+RosarioSIS is at http://localhost:8095 (same logins).
 
 `seed.py` builds Lincoln High School: calendar with A/B days, grades 9-12,
 141 students, six sections for the teacher (period 4 meets MWF only), a Q3
@@ -18,6 +19,13 @@ gradebook and February attendance. The sim date is set to Tue 2027-03-02 (Day B)
 periods 1, 2 and Advisory have attendance taken, Geometry period 3 has 12 scores
 left on Proof Worksheet 3, and the office has excused Layla Ibrahim. The teacher's
 first 24 students have two parent contacts each, for the student card.
+
+The rest of the faculty (13 more teachers, password `teacher`, usernames like
+`jokafor` and `cortiz`) teach 66 more sections: full-year courses, S1/S2 pairs
+sharing a period, Lunch A/B, and a Tue/Thu and a Mon/Wed/Fri section sharing
+period 3. Ms. Ortiz is double-booked in period 7 on purpose, so the master
+schedule has a conflict to show. To add the faculty to a dev database seeded
+before it existed: `python dev/seed.py --faculty | ... psql ...` (same pipe as above).
 
 Q3 final grades open for posting on 03/12, after the sim date, so they are read-only.
 To try entering them, open the window in the database

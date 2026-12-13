@@ -270,9 +270,153 @@ for s_id, g, last, first, middle in students[:24]:
 sql(f"SELECT setval('people_person_id_seq', {person_id - 1});")
 sql(f"SELECT setval('address_address_id_seq', {address_id - 1});")
 
+# Faculty and master schedule --------------------------------------------------
+# More teachers, their sections (full year, and S1/S2 pairs that share a period),
+# Lunch A/B, and students scheduled into them, so the master schedule has a whole
+# school to show. Own random generator: everything above stays the same.
+# `python dev/seed.py --faculty` prints only this part, to add to an existing dev DB.
+faculty_start = len(out)
+srnd = random.Random(314)
+S1, S2 = 2, 3
+S2_START = dt.date(2027, 1, 4)
+ins('course_subjects', ['syear', 'school_id', 'subject_id', 'title', 'short_name', 'sort_order'], [
+    (SYEAR, SCHOOL, 3, 'English', 'ENG', 3), (SYEAR, SCHOOL, 4, 'Science', 'SCI', 4),
+    (SYEAR, SCHOOL, 5, 'Social Studies', 'SOC', 5), (SYEAR, SCHOOL, 6, 'World Languages', 'WL', 6),
+    (SYEAR, SCHOOL, 7, 'Fine Arts', 'ART', 7), (SYEAR, SCHOOL, 8, 'Physical Education & Health', 'PE', 8),
+    (SYEAR, SCHOOL, 9, 'Technology', 'TECH', 9), (SYEAR, SCHOOL, 10, 'Lunch', 'LUN', 10)])
+sql("SELECT setval('course_subjects_subject_id_seq', 10);")
+new_courses = {  # course_id: (subject, title, short, grades or None for any)
+    5: (3, 'English 9', 'EN109', {'09'}), 6: (3, 'English 10', 'EN210', {'10'}), 7: (3, 'English 11', 'EN311', {'11'}),
+    8: (3, 'AP English Literature', 'EN412', {'12'}), 9: (3, 'Creative Writing', 'EN350', {'11', '12'}),
+    10: (3, 'Journalism', 'EN351', {'11', '12'}),
+    11: (4, 'Biology', 'SC110', {'09', '10'}), 12: (4, 'AP Biology', 'SC410', {'12'}),
+    13: (4, 'Chemistry', 'SC210', {'10', '11'}), 14: (4, 'Physics', 'SC310', {'11', '12'}),
+    15: (5, 'World History', 'SS110', {'09', '10'}), 16: (5, 'US History', 'SS210', {'11'}),
+    17: (5, 'US Government', 'SS310', {'12'}), 18: (5, 'Economics', 'SS311', {'12'}),
+    19: (5, 'AP Psychology', 'SS420', {'11', '12'}),
+    20: (6, 'Spanish I', 'WL101', {'09', '10'}), 21: (6, 'Spanish II', 'WL102', {'10', '11'}),
+    22: (6, 'Spanish III', 'WL103', {'11', '12'}),
+    23: (1, 'Algebra II', 'MA301', {'10', '11'}), 24: (1, 'Pre-Calculus', 'MA350', {'11', '12'}),
+    25: (7, 'Studio Art', 'AR100', None), 26: (7, 'Ceramics', 'AR210', None), 27: (7, 'Graphic Design', 'AR220', None),
+    28: (7, 'Concert Band', 'MU100', None), 29: (7, 'Choir', 'MU110', None),
+    30: (8, 'PE & Health 9', 'PE109', {'09'}), 31: (8, 'Physical Education', 'PE200', {'10', '11', '12'}),
+    32: (8, 'Weight Training', 'PE210', {'10', '11', '12'}), 33: (8, 'Health 10', 'HE210', {'10'}),
+    34: (8, 'Sports Medicine', 'PE310', {'11', '12'}),
+    35: (9, 'Computer Science Principles', 'CS100', None), 36: (9, 'AP Computer Science A', 'CS400', {'11', '12'}),
+    37: (9, 'Digital Media', 'CS210', None), 38: (9, 'Robotics', 'CS220', None),
+    39: (10, 'Lunch A', 'LUN-A', None), 40: (10, 'Lunch B', 'LUN-B', None),
+}
+ins('courses', ['syear', 'course_id', 'subject_id', 'school_id', 'title', 'short_name', 'credit_hours'],
+    [(SYEAR, cid, sub, SCHOOL, t, sh, 0 if sub == 10 else 1) for cid, (sub, t, sh, _) in new_courses.items()])
+sql(f"SELECT setval('courses_course_id_seq', {max(new_courses)});")
+
+# Every course: (subject, title, short, grades or None for any).
+COURSE = {**{cid: (sub, t, sh, {'09'} if cid == 1 else None) for cid, (sub, t, sh) in courses.items()}, **new_courses}
+
+# staff_id: (title, first, last, username, room, [(period, course or (S1 course, S2 course), days, seats)])
+faculty = {
+    4: ('Mr.', 'Jonah', 'Okafor', 'jokafor', '108', [(1, 5, 'MTWHF', 30), (2, 5, 'MTWHF', 30), (3, 6, 'MTWHF', 30),
+                                                    (5, 5, 'MTWHF', 30), (6, 6, 'MTWHF', 30)]),
+    5: ('Ms.', 'Priya', 'Raman', 'praman', '110', [(1, 7, 'MTWHF', 30), (2, 8, 'MTWHF', 28), (4, 7, 'MTWHF', 30),
+                                                  (6, (9, 10), 'MTWHF', 24), (7, 6, 'MTWHF', 30)]),
+    6: ('Dr.', 'Marcus', 'Reyes', 'mreyes', '120', [(1, 11, 'MTWHF', 28), (2, 11, 'MTWHF', 28), (3, 12, 'MTWHF', 24),
+                                                   (5, 11, 'MTWHF', 28), (7, 11, 'MTWHF', 28)]),
+    7: ('Ms.', 'Helen', 'Ng', 'hng', '122', [(2, 13, 'MTWHF', 28), (3, 13, 'MTWHF', 28), (4, 14, 'MTWHF', 28),
+                                            (6, 13, 'MTWHF', 28), (8, 14, 'MTWHF', 28)]),
+    8: ('Mr.', 'Samuel', 'Brooks', 'sbrooks', '204', [(1, 15, 'MTWHF', 30), (3, 15, 'MTWHF', 30), (4, 16, 'MTWHF', 30),
+                                                     (6, 15, 'MTWHF', 30), (7, 16, 'MTWHF', 30)]),
+    # Period 7 is double-booked on purpose: the master schedule outlines conflicts.
+    9: ('Ms.', 'Carmen', 'Ortiz', 'cortiz', '206', [(2, (17, 18), 'MTWHF', 30), (3, (17, 18), 'MTWHF', 30),
+                                                   (5, 19, 'MTWHF', 30), (7, 19, 'MTWHF', 30), (7, (17, 18), 'MTWHF', 30)]),
+    10: ('Sra.', 'Lucia', 'Navarro', 'lnavarro', '210', [(1, 20, 'MTWHF', 30), (2, 21, 'MTWHF', 30), (4, 20, 'MTWHF', 30),
+                                                        (6, 22, 'MTWHF', 26), (8, 21, 'MTWHF', 30)]),
+    11: ('Mr.', 'Daniel', 'Kowalski', 'dkowalski', '216', [(1, 23, 'MTWHF', 30), (3, 1, 'MTWHF', 30), (6, 24, 'MTWHF', 28),
+                                                          (7, 23, 'MTWHF', 30), (8, 1, 'MTWHF', 30)]),
+    12: ('Ms.', 'Rosa', 'Delgado', 'rdelgado', 'ART1', [(1, 25, 'MTWHF', 26), (3, (26, 27), 'MTWHF', 24),
+                                                       (5, 25, 'MTWHF', 26), (7, (26, 27), 'MTWHF', 24), (8, 25, 'MTWHF', 26)]),
+    13: ('Mr.', 'Victor', 'Lindqvist', 'vlindqvist', 'MUS', [(2, 28, 'MTWHF', 45), (4, 29, 'MTWHF', 40), (6, 28, 'MTWHF', 45),
+                                                            (8, 29, 'MTWHF', 40)]),
+    14: ('Coach', 'Darnell', 'Hayes', 'dhayes', 'GYM', [(1, 30, 'MTWHF', 35), (2, 31, 'MTWHF', 35), (3, 30, 'MTWHF', 35),
+                                                       (4, 39, 'MTWHF', 250), (6, 30, 'MTWHF', 35), (7, 31, 'MTWHF', 35)]),
+    # Weight Training (Tue/Thu) and Physical Education (Mon/Wed/Fri) share period 3: no conflict.
+    15: ('Ms.', 'Tara', 'Bennett', 'tbennett', 'GYM2', [(1, (33, 34), 'MTWHF', 30), (3, 32, 'TH', 30), (3, 31, 'MWF', 35),
+                                                       (5, 40, 'MTWHF', 250), (7, (33, 34), 'MTWHF', 30), (8, 32, 'MTWHF', 30)]),
+    16: ('Mr.', 'Raj', 'Patel', 'rpatel', 'LAB2', [(1, 35, 'MTWHF', 28), (2, (37, 38), 'MTWHF', 24), (5, 36, 'MTWHF', 26),
+                                                  (6, 35, 'MTWHF', 28), (8, (37, 38), 'MTWHF', 24)]),
+}
+ins('staff', ['syear', 'staff_id', 'title', 'first_name', 'last_name', 'username', 'email', 'profile', 'profile_id', 'schools'],
+    [(SYEAR, sid_, t, f, l, u, f'{u}@lincoln.example', 'teacher', 2, f',{SCHOOL},')
+     for sid_, (t, f, l, u, room, secs) in faculty.items()])
+# Same password as "teacher", so each role-player can sign in.
+sql(f"UPDATE staff SET password=(SELECT password FROM staff WHERE staff_id={TEACHER}) WHERE staff_id BETWEEN {min(faculty)} AND {max(faculty)};")
+sql(f"SELECT setval('staff_staff_id_seq', {max(faculty)});")
+
+# Slots: one full-year section, or an S1 + S2 pair in the same period (students take both).
+slots, cp_rows, cpsp_rows = [], [], []
+next_cp = max(sections) + 1
+section_no = {cid: sum(1 for v in sections.values() if v[0] == cid) for cid in courses}
+for staff_id, (t, f, l, u, room, secs) in faculty.items():
+    for pk, course, days, seats in secs:
+        parts = [(course, 'FY', FY, FIRST_DAY)] if isinstance(course, int) else \
+            [(course[0], 'SEM', S1, FIRST_DAY), (course[1], 'SEM', S2, S2_START)]
+        slot = {'period': pk, 'days': days, 'seats': seats, 'cps': [], 'courses': [p[0] for p in parts], 'roster': []}
+        for cid, mp_code, mp_id, start in parts:
+            section_no[cid] = section_no.get(cid, 0) + 1
+            short = f"{COURSE[cid][2]}-{section_no[cid]:02d}"
+            sec_room = 'Cafeteria' if COURSE[cid][0] == 10 else room
+            cp_rows.append([SYEAR, SCHOOL, next_cp, cid, f"Period {pk} - {short} - {f} {l}", short, mp_code, mp_id, staff_id,
+                            sec_room, seats, 0, ',0,', CAL, None if COURSE[cid][0] == 10 else 1, 0 if COURSE[cid][0] == 10 else 0.5 if mp_code == 'SEM' else 1])
+            cpsp_rows.append((next_cp, next_cp, PERIOD[pk], days))
+            slot['cps'].append((next_cp, cid, mp_code, mp_id, start))
+            next_cp += 1
+        slots.append(slot)
+
+# Each student: lunch, then one course per requirement, in a free period with a seat.
+grade_of = {s[0]: s[1] for s in students}
+busy = {s[0]: set() for s in students}
+math_done = set()
+for cp, (cid, short, pk, days, room, scale, roster) in sections.items():
+    for s in roster:
+        busy[s].add(pk)
+        if cid != 4:
+            math_done.add(s)
+REQUIREMENTS = [
+    [5, 6, 7, 8], [11, 12, 13, 14], [15, 16, 17, 19], [20, 21, 22], [1, 23, 24],
+    [25, 26, 28, 29, 35, 36, 37, 9], [30, 31, 32, 33],
+]
+def fits(slot, s):
+    if slot['period'] in busy[s] or len(slot['roster']) >= slot['seats']:
+        return False
+    grades = COURSE[slot['courses'][0]][3]
+    return grades is None or grade_of[s] in grades
+for s_id, g, last, first, middle in students:
+    lunch = [sl for sl in slots if sl['courses'][0] in (39, 40) and fits(sl, s_id)]
+    reqs = [r for r in REQUIREMENTS if not (r == [1, 23, 24] and s_id in math_done)]
+    srnd.shuffle(reqs)
+    for options in [None] + reqs:
+        cands = lunch if options is None else [sl for sl in slots if sl['courses'][0] in options and fits(sl, s_id)]
+        if not cands:
+            continue
+        sl = min(cands, key=lambda c: (len(c['roster']) / c['seats'], srnd.random()))
+        sl['roster'].append(s_id)
+        busy[s_id].add(sl['period'])
+for row in cp_rows:
+    row[11] = next(len(sl['roster']) for sl in slots for c in sl['cps'] if c[0] == row[2])
+ins('course_periods', ['syear', 'school_id', 'course_period_id', 'course_id', 'title', 'short_name', 'mp', 'marking_period_id',
+                       'teacher_id', 'room', 'total_seats', 'filled_seats', 'does_attendance', 'calendar_id', 'grade_scale_id', 'credits'], cp_rows)
+ins('course_period_school_periods', ['course_period_school_periods_id', 'course_period_id', 'period_id', 'days'], cpsp_rows)
+sql(f"SELECT setval('course_periods_course_period_id_seq', {next_cp - 1});")
+sql(f"SELECT setval(pg_get_serial_sequence('course_period_school_periods', 'course_period_school_periods_id'), {next_cp - 1});")
+for sl in slots:
+    for cp, cid, mp_code, mp_id, start in sl['cps']:
+        ins('schedule', ['syear', 'school_id', 'student_id', 'start_date', 'course_id', 'course_period_id', 'mp', 'marking_period_id'],
+            [(SYEAR, SCHOOL, s, start.isoformat(), cid, cp, mp_code, mp_id) for s in sl['roster']])
+faculty_sql = out[faculty_start:]
+
 # Activate the Next plugin (its API answers only when active).
 sql("""UPDATE config SET config_value = 'a:3:{s:23:"Content_Security_Policy";b:1;s:6:"Moodle";b:0;s:4:"Next";b:1;}'
 WHERE title = 'PLUGINS' AND school_id = 0;""")
 
 sql('COMMIT;')
-print('\n'.join(out))
+import sys
+print('\n'.join(['BEGIN;'] + faculty_sql + ['COMMIT;'] if '--faculty' in sys.argv else out))

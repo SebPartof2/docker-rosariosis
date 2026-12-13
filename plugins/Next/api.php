@@ -22,6 +22,10 @@
  * GET  api.php?action=student&id=ID[&cp=ID]
  * GET  api.php?action=sections
  *
+ * Admins:
+ * GET  api.php?action=master-schedule[&mp=ID]
+ * GET  api.php?action=master-section&cp=ID[&mp=ID]
+ *
  * Writes (POST) must send the X-CSRF-Token header returned by action=session.
  *
  * @package Next plugin
@@ -78,10 +82,10 @@ if ( empty( $_SESSION['STAFF_ID'] ) )
 	NextApiSend( 401, [ 'error' => 'not_logged_in' ] );
 }
 
-if ( User( 'PROFILE' ) !== 'teacher' )
+// Teacher Next and Admin Next. Students and parents: not yet.
+if ( ! in_array( User( 'PROFILE' ), [ 'teacher', 'admin' ], true ) )
 {
-	// Teacher Next only, for now.
-	NextApiSend( 403, [ 'error' => 'teachers_only' ] );
+	NextApiSend( 403, [ 'error' => 'profile_not_supported' ] );
 }
 
 NextApiEnsureContext();
@@ -98,6 +102,19 @@ if ( $method !== 'GET' )
 // at a time (PHP session lock).
 
 $action = isset( $_GET['action'] ) ? (string) $_GET['action'] : '';
+
+// Admin actions; every other action except session is for teachers.
+$admin_actions = [ 'master-schedule', 'master-section' ];
+
+if ( $action !== 'session' )
+{
+	$wanted = in_array( $action, $admin_actions, true ) ? 'admin' : 'teacher';
+
+	if ( User( 'PROFILE' ) !== $wanted )
+	{
+		NextApiSend( 403, [ 'error' => $wanted === 'admin' ? 'admins_only' : 'teachers_only' ] );
+	}
+}
 
 switch ( $method . ' ' . $action )
 {
@@ -221,6 +238,18 @@ switch ( $method . ' ' . $action )
 				];
 			}, (array) NextApiRoster( DBDate() ) ) ),
 		] );
+
+	case 'GET master-schedule':
+
+		require_once __DIR__ . '/includes/MasterSchedule.fnc.php';
+
+		NextApiSend( 200, NextMasterSchedule( NextApiIntParam( 'mp' ) ) );
+
+	case 'GET master-section':
+
+		require_once __DIR__ . '/includes/MasterSchedule.fnc.php';
+
+		NextApiSend( 200, NextMasterSection( NextApiIntParam( 'cp' ), NextApiIntParam( 'mp' ) ) );
 
 	default:
 

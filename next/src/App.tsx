@@ -8,6 +8,7 @@ import { AttendancePage } from './pages/Attendance';
 import { GradeBookPage } from './pages/GradeBook';
 import { RosterPage } from './pages/Roster';
 import { FinalGradesPage } from './pages/FinalGrades';
+import { MasterSchedulePage } from './pages/MasterSchedule';
 import { Avatar } from './components/StudentCard';
 
 const SessionContext = createContext<Session | null>(null);
@@ -35,7 +36,7 @@ export function App() {
       setState({ kind: 'ready', session });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setState({ kind: 'signedOut' });
-      else if (e instanceof ApiError && e.code === 'teachers_only') setState({ kind: 'notTeacher' });
+      else if (e instanceof ApiError && e.code === 'profile_not_supported') setState({ kind: 'notTeacher' });
       else if (e instanceof ApiError && e.code === 'plugin_inactive')
         setState({ kind: 'error', message: 'Next is not turned on. An administrator can activate the "Next" plugin in School > Configuration > Plugins.' });
       else setState({ kind: 'error', message: 'Next could not reach RosarioSIS. Try again in a moment.' });
@@ -54,8 +55,8 @@ export function App() {
   if (state.kind === 'signedOut') return <SignIn onSignedIn={load} />;
   if (state.kind === 'notTeacher')
     return (
-      <Message title="Next is for teachers for now">
-        Your account is not a teacher account. <a href="/Modules.php?modname=misc/Portal.php">Go to RosarioSIS</a>
+      <Message title="Next is for teachers and administrators for now">
+        Student and parent accounts use RosarioSIS. <a href="/Modules.php?modname=misc/Portal.php">Go to RosarioSIS</a>
       </Message>
     );
   if (state.kind === 'error')
@@ -185,7 +186,7 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
               <Avatar name={`${session.user.firstName} ${session.user.lastName}`} photo={session.user.photo} size={34} />
               <span className="acct-name hide-sm">
                 <b>{[session.user.title, session.user.lastName].filter(Boolean).join(' ')}</b>
-                <span>{session.user.profileTitle ?? 'Teacher'}</span>
+                <span>{session.user.profileTitle ?? (session.user.profile === 'admin' ? 'Administrator' : 'Teacher')}</span>
               </span>
             </button>
             {acctOpen && (
@@ -197,7 +198,7 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
                       {session.user.title ? `${session.user.title} ` : ''}
                       {session.user.name}
                     </b>
-                    <span>{session.user.profileTitle ?? 'Teacher'}</span>
+                    <span>{session.user.profileTitle ?? (session.user.profile === 'admin' ? 'Administrator' : 'Teacher')}</span>
                     {session.school && <span>{session.school.title}</span>}
                   </div>
                 </div>
@@ -210,10 +211,14 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
                       <dd>{session.user.email}</dd>
                     </>
                   )}
-                  <dt>Sections</dt>
-                  <dd>
-                    {session.user.sections} in {schoolYear(session.syear)}
-                  </dd>
+                  {session.user.profile === 'teacher' && (
+                    <>
+                      <dt>Sections</dt>
+                      <dd>
+                        {session.user.sections} in {schoolYear(session.syear)}
+                      </dd>
+                    </>
+                  )}
                   {session.user.lastLogin && (
                     <>
                       <dt>Last login</dt>
@@ -250,6 +255,8 @@ function lastLogin(ts: string): string {
   return `${mdy(d)} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+const ADMIN_NAV = [{ page: '', title: 'Master Schedule' }] as const;
+
 const NAV = [
   { page: '', title: 'Teaching Center' },
   { page: 'attendance', title: 'Attendance' },
@@ -263,13 +270,14 @@ type SectionPage = 'attendance' | 'gradebook' | 'final-grades' | 'roster';
 function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const route = useRoute();
   const page = route.path[0] ?? '';
+  const items = useSession().user.profile === 'admin' ? ADMIN_NAV : NAV;
 
   return (
     <>
       <div className={`nav-scrim${open ? ' open' : ''}`} onClick={onClose} />
       <nav className={`nav ${open ? 'open' : 'closed'}`} aria-label="Main menu">
         <div className="nav-title">Main Menu</div>
-        {NAV.map((n) => (
+        {items.map((n) => (
           <a
             key={n.page}
             className={`item${page === n.page ? ' current' : ''}`}
@@ -342,7 +350,22 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   if (cp) lastSection = cp;
 
   let content: ReactNode;
-  if (!page) content = <TeachingCenterPage date={route.query.get('date') ?? undefined} />;
+  if (session.user.profile === 'admin')
+    content = !page ? (
+      <MasterSchedulePage
+        key={route.query.get('mp') ?? ''}
+        mp={Number(route.query.get('mp')) || undefined}
+        rows={route.query.get('rows') ?? undefined}
+        subject={Number(route.query.get('subject')) || undefined}
+      />
+    ) : (
+      <Page title="Not found" area="Scheduling">
+        <div className="panel empty">
+          This page does not exist. <a href={href('/')}>Go to Master Schedule</a>
+        </div>
+      </Page>
+    );
+  else if (!page) content = <TeachingCenterPage date={route.query.get('date') ?? undefined} />;
   else if (page === 'attendance' && cp)
     content = (
       <AttendancePage
@@ -384,14 +407,14 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 /** Page frame: title bar with breadcrumb, then content. */
-export function Page({ title, children, crumb = true }: { title: string; children: ReactNode; crumb?: boolean }) {
+export function Page({ title, children, crumb = true, area = 'Instruction' }: { title: string; children: ReactNode; crumb?: boolean; area?: string }) {
   return (
     <>
       <div className="pagehdr">
         <h1>{title}</h1>
         {crumb && (
           <div className="crumbs hide-sm">
-            <a href={href('/')}>Instruction</a>
+            <a href={href('/')}>{area}</a>
             <span className="sep">›</span>
             {title}
           </div>
