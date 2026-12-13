@@ -9,6 +9,7 @@ import { GradeBookPage } from './pages/GradeBook';
 import { RosterPage } from './pages/Roster';
 import { FinalGradesPage } from './pages/FinalGrades';
 import { MasterSchedulePage } from './pages/MasterSchedule';
+import { ConnectorsPage } from './pages/Connectors';
 import { Avatar } from './components/StudentCard';
 import { loadZxcvbn } from './zxcvbn';
 
@@ -52,7 +53,14 @@ export function App() {
     document.title = state.kind === 'ready' && state.session.school ? `Next · ${state.session.school.title}` : 'Next';
   }, [state]);
 
-  if (state.kind === 'loading') return <div className="loading">Loading…</div>;
+  // Signed in on the way to a RosarioSIS page that sent here (Claude's connect page): go back to it.
+  const back = returnTo();
+  const leaving = state.kind === 'ready' && !state.session.firstLogin && back !== null;
+  useEffect(() => {
+    if (leaving && back) window.location.replace(back);
+  }, [leaving, back]);
+
+  if (state.kind === 'loading' || leaving) return <div className="loading">Loading…</div>;
   if (state.kind === 'signedOut') return <SignIn onSignedIn={load} />;
   if (state.kind === 'notTeacher')
     return (
@@ -94,6 +102,15 @@ function Message({ title, children }: { title: string; children: ReactNode }) {
       </div>
     </div>
   );
+}
+
+/**
+ * ?return= address: only RosarioSIS pages that send people here to sign in
+ * (Claude's connect page), never another site.
+ */
+function returnTo(): string | null {
+  const value = new URLSearchParams(window.location.search).get('return');
+  return value && /^\/plugins\/Teacher_MCP\/authorize\.php\?[^\\]*$/.test(value) ? value : null;
 }
 
 function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
@@ -403,6 +420,8 @@ function lastLogin(ts: string): string {
 
 const ADMIN_NAV = [{ page: '', title: 'Master Schedule' }] as const;
 
+const CONNECTORS_NAV = { page: 'connectors', title: 'Claude Connectors' } as const;
+
 const NAV = [
   { page: '', title: 'Teaching Center' },
   { page: 'attendance', title: 'Attendance' },
@@ -416,7 +435,8 @@ type SectionPage = 'attendance' | 'gradebook' | 'final-grades' | 'roster';
 function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const route = useRoute();
   const page = route.path[0] ?? '';
-  const items = useSession().user.profile === 'admin' ? ADMIN_NAV : NAV;
+  const session = useSession();
+  const items = [...(session.user.profile === 'admin' ? ADMIN_NAV : NAV), ...(session.mcp ? [CONNECTORS_NAV] : [])];
 
   return (
     <>
@@ -496,7 +516,8 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   if (cp) lastSection = cp;
 
   let content: ReactNode;
-  if (session.user.profile === 'admin')
+  if (page === 'connectors' && session.mcp) content = <ConnectorsPage />;
+  else if (session.user.profile === 'admin')
     content = !page ? (
       <MasterSchedulePage
         key={route.query.get('mp') ?? ''}

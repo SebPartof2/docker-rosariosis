@@ -6,14 +6,45 @@
  */
 
 /**
+ * An API error, thrown in place of the error response when another endpoint
+ * calls the Next functions (Teacher_MCP plugin: $next_api_throw = true)
+ */
+class NextApiError extends Exception
+{
+	/** @var int HTTP status. */
+	public $status;
+
+	/** @var array Response body: error code and details. */
+	public $body;
+
+	public function __construct( $status, $body )
+	{
+		$this->status = (int) $status;
+		$this->body = (array) $body;
+
+		parent::__construct( (string) issetVal( $this->body['error'], 'error' ) );
+	}
+}
+
+/**
  * Send a JSON response and exit
+ *
+ * When $next_api_throw is set, an error (status 400 and up) is thrown as a
+ * NextApiError instead, so the caller can answer in its own format.
  *
  * @param int   $status HTTP status code.
  * @param array $body   Response body.
  */
 function NextApiSend( $status, $body )
 {
-	global $next_api_sent;
+	global $next_api_sent,
+		$next_api_throw;
+
+	if ( ! empty( $next_api_throw )
+		&& $status >= 400 )
+	{
+		throw new NextApiError( $status, $body );
+	}
 
 	$next_api_sent = true;
 
@@ -258,6 +289,8 @@ function NextApiSession()
 		'csrfToken' => $_SESSION['token'],
 		// Password step still to do after sign-in, or null (FirstLogin.fnc.php).
 		'firstLogin' => function_exists( 'NextFirstLoginPending' ) ? NextFirstLoginPending() : null,
+		// Claude connectors page: the Teacher_MCP plugin is activated.
+		'mcp' => ! empty( $GLOBALS['RosarioPlugins']['Teacher_MCP'] ),
 	];
 }
 

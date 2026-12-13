@@ -124,6 +124,10 @@ RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 # Enable Apache mod_rewrite for .htaccess
 RUN a2enmod rewrite
 
+# OAuth discovery URLs for Claude connectors (Teacher_MCP plugin).
+COPY conf/apache-teacher-mcp.conf /etc/apache2/conf-available/teacher-mcp.conf
+RUN a2enconf teacher-mcp
+
 # Download and extract rosariosis
 ENV ROSARIOSIS_VERSION 'v12.9.3'
 

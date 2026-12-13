@@ -25,6 +25,8 @@ export interface Session {
   csrfToken: string;
   /** Password step RosarioSIS asks for after sign-in; null when done. */
   firstLogin: FirstLoginStep | null;
+  /** The Teacher_MCP plugin is on: Claude connectors page. */
+  mcp: boolean;
 }
 
 export interface FirstLoginStep {
@@ -347,12 +349,18 @@ export function setCsrfToken(token: string) {
   csrfToken = token;
 }
 
-async function request<T>(method: 'GET' | 'POST', action: string, params: Record<string, string | number | undefined> = {}, body?: unknown): Promise<T> {
+async function request<T>(
+  method: 'GET' | 'POST',
+  action: string,
+  params: Record<string, string | number | undefined> = {},
+  body?: unknown,
+  endpoint: string = API,
+): Promise<T> {
   const qs = new URLSearchParams({ action });
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== '') qs.set(k, String(v));
   }
-  const res = await fetch(`${API}?${qs}`, {
+  const res = await fetch(`${endpoint}?${qs}`, {
     method,
     credentials: 'same-origin',
     headers: method === 'POST' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {},
@@ -513,3 +521,50 @@ export function classicUrl(program: string, params: Record<string, string | numb
   for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
   return `/Modules.php?${qs}`;
 }
+
+// Claude connectors (plugins/Teacher_MCP/api.php) ----------------------------
+
+const MCP_API = '/plugins/Teacher_MCP/api.php';
+
+export interface Connector {
+  id: number;
+  title: string;
+  clientId: string;
+  teachers: { id: number; name: string }[];
+  canGrades: boolean;
+  canAttendance: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** Claude holds a valid token. */
+  connected: boolean;
+  /** False after rollover or when the owner's profile changed. */
+  usable: boolean;
+}
+
+export interface Connectors {
+  serverUrl: string;
+  callbackUrl: string;
+  /** Administrators pick the teachers; a teacher's connector is for themselves. */
+  chooseTeachers: boolean;
+  teachers: { id: number; name: string }[];
+  connectors: Connector[];
+}
+
+export interface ConnectorInput {
+  id?: number;
+  title: string;
+  teacherIds: number[];
+  canGrades: boolean;
+  canAttendance: boolean;
+}
+
+/** Answer of a change that makes a client secret (shown once). */
+export type ConnectorsWithSecret = Connectors & { id: number; clientSecret: string | null };
+
+export const mcpApi = {
+  list: () => request<Connectors>('GET', 'connectors', {}, undefined, MCP_API),
+  save: (body: ConnectorInput) => request<ConnectorsWithSecret>('POST', 'connector', {}, body, MCP_API),
+  newSecret: (id: number) => request<ConnectorsWithSecret>('POST', 'connector-secret', {}, { id }, MCP_API),
+  disconnect: (id: number) => request<Connectors>('POST', 'connector-disconnect', {}, { id }, MCP_API),
+  remove: (id: number) => request<Connectors>('POST', 'connector-delete', {}, { id }, MCP_API),
+};

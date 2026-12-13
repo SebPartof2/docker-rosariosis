@@ -466,3 +466,25 @@ table.scard-grades th { padding: 6px 8px; }
 table.scard-grades .num { text-align: right; white-space: nowrap; width: 64px; }
 table.scard-grades td.low b, table.scard-grades td.low .muted { color: #c62828; }
 table.scard-grades td .muted { font-size: 12px; }
+
+/* Claude connectors */
+.conn-intro p { margin: 0 0 10px; font-size: 15px; }
+.conn-intro ol { margin: 0 0 12px; padding-left: 22px; font-size: 15px; }
+.conn-intro ol li { margin-bottom: 4px; }
+.conn-url { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; max-width: 720px; }
+.conn-url .lbl { font-weight: 700; font-size: 14px; white-space: nowrap; }
+.conn-url .copy { flex: 1; }
+.copy { display: flex; gap: 6px; }
+.copy .input { flex: 1; min-width: 0; }
+.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+.input.mono { font-size: 14px; }
+table.list.conn-tbl td { vertical-align: top; }
+.conn-actions { text-align: right; }
+.conn-actions .linkish { margin-left: 12px; white-space: nowrap; display: inline-block; }
+.conn-actions .linkish:disabled { opacity: .5; cursor: default; }
+.linkish.danger { color: #c62828; }
+.conn-on { color: #2e7d32; font-weight: 700; }
+.conn-pick { max-height: 220px; overflow: auto; border: 1px solid #cfcfcf; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.field label.check { font-weight: 400; }
+.conn-secret { display: flex; flex-direction: column; gap: 14px; }
+.conn-secret p { margin: 0; font-size: 15px; }

@@ -32,6 +32,7 @@ services:
       # Live-edit the Next API without rebuilding the image. Read-only: bin/init
       # copies the image files over /var/www/html on start and must not write here.
       - ../plugins/Next:/var/www/html/plugins/Next:ro
+      - ../plugins/Teacher_MCP:/var/www/html/plugins/Teacher_MCP:ro
     environment:
       PGHOST: db
       PGUSER: rosario

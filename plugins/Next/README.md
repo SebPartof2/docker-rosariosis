@@ -58,3 +58,9 @@ where it has them:
 Text from the JSON body goes through `NextApiText()` (`strip_tags()` and
 `DBEscapeString()`, as RosarioSIS does for `$_REQUEST`): `DBInsert()` and
 `DBUpdate()` expect escaped values. Use it for every text value written.
+
+Claude connectors: the `Teacher_MCP` plugin calls these functions from its MCP
+endpoint, as a teacher. It sets `$next_api_throw`, so `NextApiSend()` throws a
+`NextApiError` for an error instead of answering and exiting. `action=session`
+returns `mcp: true` when that plugin is activated, and Next then shows its
+Claude Connectors page.
