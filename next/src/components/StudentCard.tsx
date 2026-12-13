@@ -18,7 +18,7 @@ export function Avatar({ name, photo, size = 64 }: { name: string; photo?: strin
 
 /**
  * Student card side panel: photo, this class (grade, missing work, attendance),
- * today's schedule and contacts. Opened from Roster, Attendance and Grade Book.
+ * grades in all of the student's courses, today's schedule and contacts. Opened from Roster, Attendance and Grade Book.
  */
 export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId: number; coursePeriodId?: number; onClose: () => void }) {
   const [card, setCard] = useState<Card | null>(null);
@@ -88,6 +88,64 @@ export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId:
                   ))}
                 </div>
               )}
+            </section>
+          )}
+
+          {card.grades && (
+            <section>
+              <h3>Grades · {card.grades.markingPeriod.title}</h3>
+              {card.grades.courses.length === 0 ? (
+                <p className="muted">No graded courses this quarter.</p>
+              ) : (
+                <table className="list compact scard-grades">
+                  <thead>
+                    <tr>
+                      <th colSpan={3}>Course</th>
+                      <th className="num">Current</th>
+                      <th className="num">Posted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {card.grades.courses.map((c) => (
+                      <tr key={c.coursePeriodId} className={c.coursePeriodId === sec?.coursePeriodId ? 'here' : undefined}>
+                        <td style={{ width: 40 }}>{c.period}</td>
+                        <td style={{ width: 26 }} className="sched-icon">
+                          <SubjectIcon courseTitle={c.courseTitle} subject={c.subject} />
+                        </td>
+                        <td>
+                          {c.courseTitle}
+                          <div className="muted">{c.mine ? 'You' : c.teacher}</div>
+                        </td>
+                        <td className={`num${c.percent !== null && c.percent < 70 ? ' low' : ''}`}>
+                          {c.letter || c.percent !== null ? (
+                            <>
+                              <b>{c.letter ?? ''}</b>
+                              {c.percent !== null && <div className="muted">{pct(c.percent)}</div>}
+                            </>
+                          ) : (
+                            <span className="muted" title="No grades in this teacher's grade book yet">
+                              —
+                            </span>
+                          )}
+                        </td>
+                        <td className="num">
+                          {c.posted ? (
+                            <>
+                              <b>{c.posted.letter ?? ''}</b>
+                              {c.posted.percent !== null && <div className="muted">{pct(c.posted.percent)}</div>}
+                            </>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="hint" style={{ marginTop: 6 }}>
+                Current: each teacher's grade book total. Posted: the {card.grades.markingPeriod.shortName || 'quarter'} grade on the report card.
+              </p>
             </section>
           )}
 

@@ -462,3 +462,7 @@ table.cat-tbl .ferr { display: block; text-align: left; font-size: 12px; }
 .tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: #ececec; color: var(--muted); font-size: 12px; }
 table.cat-tbl .acts .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .cat-swatch[style*='transparent'] { border-style: dashed; }
+table.scard-grades th { padding: 6px 8px; }
+table.scard-grades .num { text-align: right; white-space: nowrap; width: 64px; }
+table.scard-grades td.low b, table.scard-grades td.low .muted { color: #c62828; }
+table.scard-grades td .muted { font-size: 12px; }

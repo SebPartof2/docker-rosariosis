@@ -298,6 +298,22 @@ export interface StudentCard {
         details: { title: string; value: string }[];
       }[]
     | null;
+  /** Every graded course of the quarter, any teacher; null without Grades > Student Grades. */
+  grades: {
+    markingPeriod: { id: number; title: string; shortName: string };
+    courses: {
+      coursePeriodId: number;
+      period: string | null;
+      courseTitle: string;
+      subject: string;
+      sectionCode: string;
+      teacher: string;
+      mine: boolean;
+      percent: number | null;
+      letter: string | null;
+      posted: { letter: string | null; percent: number | null } | null;
+    }[];
+  } | null;
   section: {
     coursePeriodId: number;
     courseTitle: string;

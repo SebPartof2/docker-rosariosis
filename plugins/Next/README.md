@@ -33,6 +33,11 @@ where it has them:
   grade (the classic screen checks the last student saved only).
 - Student card: students in the teacher's sections only; photo and contacts
   follow the teacher profile's Student Info tab permissions.
+  Grades in all of the student's courses this quarter, whoever teaches them
+  (current grade book total and posted quarter grade), when the profile can use
+  Grades > Student Grades (classic Student Grades shows a teacher only their own
+  courses). Each total is calculated as that course's teacher, with their
+  gradebook configuration.
 - Master schedule (admin, read-only): needs access to Scheduling > Courses.
   Sections whose marking period overlaps the chosen term (FY, semester or
   quarter); seats counted on the sim date moved into that term, as `calcSeats0()`

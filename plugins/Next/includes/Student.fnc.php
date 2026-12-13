@@ -7,6 +7,7 @@
  * teacher's profile permissions on Students > Student Info tabs:
  * General Info (category 1) for the photo and enrollment, Addresses & Contacts
  * (category 3) for contacts.
+ * Grades in all of the student's courses follow Grades > Student Grades.
  *
  * Requires Section.fnc.php.
  *
@@ -76,6 +77,8 @@ function NextStudent( $student_id, $course_period_id = 0 )
 		'enrolled' => $general ? [ 'start' => $student['START_DATE'], 'end' => $student['END_DATE'] ] : null,
 		'schedule' => _nextStudentSchedule( $student_id, DBDate() ),
 		'contacts' => AllowUse( 'Students/Student.php&category_id=3' ) ? _nextStudentContacts( $student_id ) : null,
+		// Every graded course of the quarter, any teacher (Grades > Student Grades shows a teacher only theirs).
+		'grades' => AllowUse( 'Grades/StudentGrades.php' ) ? _nextStudentGrades( $student_id ) : null,
 		'section' => null,
 		'classicUrl' => 'Modules.php?modname=Students/Student.php&student_id=' . (int) $student_id,
 	];
@@ -161,6 +164,118 @@ function _nextStudentSchedule( $student_id, $date )
 			'teacher' => trim( $class['TEACHER_FIRST'] . ' ' . $class['TEACHER_LAST'] ),
 		];
 	}, array_values( (array) $classes_RET ) );
+}
+
+/**
+ * Grades in each graded course of the quarter (session quarter), whoever teaches it:
+ * the current grade book total (FinalGradesQtrOrProCalculate(), with that
+ * course's teacher's gradebook configuration) and the posted quarter grade.
+ *
+ * @param int $student_id Student ID.
+ *
+ * @return array|null markingPeriod, courses. Null when there is no quarter.
+ */
+function _nextStudentGrades( $student_id )
+{
+	$mp_id = (int) UserMP();
+
+	if ( ! $mp_id )
+	{
+		return null;
+	}
+
+	$start = GetMP( $mp_id, 'START_DATE' );
+	$end = GetMP( $mp_id, 'END_DATE' );
+
+	$courses_RET = DBGet( "SELECT * FROM (SELECT DISTINCT cp.COURSE_PERIOD_ID,cp.TEACHER_ID,c.TITLE AS COURSE_TITLE,
+		cs.TITLE AS SUBJECT_TITLE,cp.SHORT_NAME,
+		(SELECT MIN(sp.SORT_ORDER) FROM course_period_school_periods cpsp,school_periods sp
+			WHERE cpsp.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID AND sp.PERIOD_ID=cpsp.PERIOD_ID) AS PERIOD_SORT,
+		(SELECT MIN(sp.SHORT_NAME) FROM course_period_school_periods cpsp,school_periods sp
+			WHERE cpsp.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID AND sp.PERIOD_ID=cpsp.PERIOD_ID) AS PERIOD,
+		st.FIRST_NAME AS TEACHER_FIRST,st.LAST_NAME AS TEACHER_LAST,
+		srcg.GRADE_LETTER AS POSTED_LETTER,srcg.GRADE_PERCENT AS POSTED_PERCENT
+		FROM schedule s
+		JOIN course_periods cp ON cp.COURSE_PERIOD_ID=s.COURSE_PERIOD_ID
+		JOIN courses c ON c.COURSE_ID=cp.COURSE_ID
+		LEFT JOIN course_subjects cs ON cs.SUBJECT_ID=c.SUBJECT_ID
+		LEFT JOIN staff st ON st.STAFF_ID=cp.TEACHER_ID
+		LEFT JOIN student_report_card_grades srcg ON srcg.STUDENT_ID=s.STUDENT_ID
+			AND srcg.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID
+			AND srcg.MARKING_PERIOD_ID='" . $mp_id . "'
+		WHERE s.STUDENT_ID='" . (int) $student_id . "'
+		AND s.SYEAR='" . UserSyear() . "'
+		AND s.SCHOOL_ID='" . UserSchool() . "'
+		AND s.MARKING_PERIOD_ID IN (" . GetAllMP( 'QTR', $mp_id ) . ")
+		AND s.START_DATE<='" . $end . "'
+		AND (s.END_DATE IS NULL OR s.END_DATE>='" . $start . "')
+		AND cp.GRADE_SCALE_ID IS NOT NULL) courses
+		ORDER BY PERIOD_SORT IS NULL,PERIOD_SORT,COURSE_TITLE" );
+
+	$staff_id = (int) User( 'STAFF_ID' );
+
+	$courses = [];
+
+	global $_ROSARIO;
+
+	foreach ( (array) $courses_RET as $course )
+	{
+		/**
+		 * FinalGradesQtrOrProCalculate() lists students with GetStuList(), which for a
+		 * teacher is limited to the session's course period (UserCoursePeriod()) and
+		 * its teacher. Run it as the course's teacher on that course period, as
+		 * FinalGradesGetAssignmentsPoints() does for admins, then restore the session.
+		 */
+		$user = $_ROSARIO['User'];
+
+		$had_cp = array_key_exists( 'UserCoursePeriod', $_SESSION );
+
+		$session_cp = $had_cp ? $_SESSION['UserCoursePeriod'] : null;
+
+		UserImpersonateTeacher( (int) $course['TEACHER_ID'] );
+
+		$_SESSION['UserCoursePeriod'] = $course['COURSE_PERIOD_ID'];
+
+		$totals = FinalGradesQtrOrProCalculate( $course['COURSE_PERIOD_ID'], $mp_id );
+
+		$_ROSARIO['User'] = $user;
+
+		if ( $had_cp )
+		{
+			$_SESSION['UserCoursePeriod'] = $session_cp;
+		}
+		else
+		{
+			unset( $_SESSION['UserCoursePeriod'] );
+		}
+
+		$total = issetVal( $totals[ $student_id ][1], [] );
+
+		$courses[] = [
+			'coursePeriodId' => (int) $course['COURSE_PERIOD_ID'],
+			'period' => $course['PERIOD'],
+			'courseTitle' => ParseMLField( $course['COURSE_TITLE'] ),
+			'subject' => ParseMLField( (string) $course['SUBJECT_TITLE'] ),
+			'sectionCode' => $course['SHORT_NAME'],
+			'teacher' => trim( $course['TEACHER_FIRST'] . ' ' . $course['TEACHER_LAST'] ),
+			'mine' => (int) $course['TEACHER_ID'] === $staff_id,
+			'percent' => isset( $total['GRADE_PERCENT'] ) && $total['GRADE_PERCENT'] !== '' ? (float) $total['GRADE_PERCENT'] : null,
+			'letter' => isset( $total['GRADE_LETTER'] ) && $total['GRADE_LETTER'] !== '' ? $total['GRADE_LETTER'] : null,
+			'posted' => $course['POSTED_LETTER'] !== null || $course['POSTED_PERCENT'] !== null ? [
+				'letter' => $course['POSTED_LETTER'],
+				'percent' => $course['POSTED_PERCENT'] === null ? null : (float) $course['POSTED_PERCENT'],
+			] : null,
+		];
+	}
+
+	return [
+		'markingPeriod' => [
+			'id' => $mp_id,
+			'title' => GetMP( $mp_id, 'TITLE' ),
+			'shortName' => GetMP( $mp_id, 'SHORT_NAME' ),
+		],
+		'courses' => $courses,
+	];
 }
 
 /**
