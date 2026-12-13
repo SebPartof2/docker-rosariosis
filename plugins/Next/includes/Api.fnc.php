@@ -136,9 +136,16 @@ function NextApiShutdown()
 }
 
 /**
- * Make sure school, year and marking period are set in the session
- * RosarioSIS sets them from its side menu (Side.php); a teacher who opens Next
- * right after logging in may not have loaded it yet.
+ * School year, school and quarter of the session, set as RosarioSIS's side menu
+ * (Side.php) sets them, so Next works right after sign-in without a classic
+ * page being loaded first:
+ * - school year: Config SYEAR;
+ * - school: the user's current school (staff.CURRENT_SCHOOL_ID) when allowed,
+ *   else the first allowed school by title; an empty SCHOOLS means every school.
+ *   Saved back to CURRENT_SCHOOL_ID, as Side.php does;
+ * - quarter: kept when it is one of the school's quarters, else today's, else
+ *   the first one.
+ * Values left by an earlier account in the same browser session are checked too.
  */
 function NextApiEnsureContext()
 {
@@ -147,16 +154,67 @@ function NextApiEnsureContext()
 		$_SESSION['UserSyear'] = Config( 'SYEAR' );
 	}
 
-	if ( ! UserSchool() )
-	{
-		$schools = trim( (string) User( 'SCHOOLS' ), ',' );
+	$schools = array_values( array_filter( array_map( 'intval', explode( ',', (string) User( 'SCHOOLS' ) ) ) ) );
 
-		$_SESSION['UserSchool'] = $schools !== '' ? (int) explode( ',', $schools )[0] : 0;
+	$allowed_sql = $schools ? " AND ID IN (" . implode( ',', $schools ) . ")" : '';
+
+	$school_ok = UserSchool() && DBGetOne( "SELECT 1
+		FROM schools
+		WHERE ID='" . (int) UserSchool() . "'
+		AND SYEAR='" . UserSyear() . "'" . $allowed_sql );
+
+	if ( ! $school_ok )
+	{
+		$current = (int) User( 'CURRENT_SCHOOL_ID' );
+
+		$school = $current ? DBGetOne( "SELECT ID
+			FROM schools
+			WHERE ID='" . $current . "'
+			AND SYEAR='" . UserSyear() . "'" . $allowed_sql ) : false;
+
+		if ( ! $school )
+		{
+			$school = DBGetOne( "SELECT ID
+				FROM schools
+				WHERE SYEAR='" . UserSyear() . "'" . $allowed_sql . "
+				ORDER BY TITLE
+				LIMIT 1" );
+		}
+
+		$_SESSION['UserSchool'] = $school ? (string) $school : null;
+
+		// The quarter belongs to the old school.
+		unset( $_SESSION['UserMP'], $_SESSION['UserCoursePeriod'] );
+
+		if ( $school
+			&& (int) $school !== $current )
+		{
+			DBQuery( "UPDATE staff
+				SET CURRENT_SCHOOL_ID='" . (int) $school . "'
+				WHERE STAFF_ID='" . User( 'STAFF_ID' ) . "'" );
+		}
 	}
 
-	if ( ! UserMP() )
+	if ( ! UserSchool() )
 	{
-		$_SESSION['UserMP'] = GetCurrentMP( 'QTR', DBDate(), false );
+		return;
+	}
+
+	$qtrs = DBGet( "SELECT MARKING_PERIOD_ID
+		FROM school_marking_periods
+		WHERE MP='QTR'
+		AND SCHOOL_ID='" . UserSchool() . "'
+		AND SYEAR='" . UserSyear() . "'
+		ORDER BY SORT_ORDER IS NULL,SORT_ORDER,START_DATE" );
+
+	$qtr_ids = array_column( $qtrs, 'MARKING_PERIOD_ID' );
+
+	if ( ! UserMP()
+		|| ! in_array( (string) UserMP(), array_map( 'strval', $qtr_ids ), true ) )
+	{
+		$mp = GetCurrentMP( 'QTR', DBDate(), false );
+
+		$_SESSION['UserMP'] = $mp ? $mp : ( $qtr_ids ? $qtr_ids[0] : null );
 	}
 }
 
