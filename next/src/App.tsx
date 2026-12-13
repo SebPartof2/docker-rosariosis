@@ -10,6 +10,7 @@ import { RosterPage } from './pages/Roster';
 import { FinalGradesPage } from './pages/FinalGrades';
 import { MasterSchedulePage } from './pages/MasterSchedule';
 import { ConnectorsPage } from './pages/Connectors';
+import { StudentProfilePage, StudentSearchPage } from './pages/Students';
 import { Avatar } from './components/StudentCard';
 import { loadZxcvbn } from './zxcvbn';
 
@@ -418,7 +419,10 @@ function lastLogin(ts: string): string {
   return `${mdy(d)} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-const ADMIN_NAV = [{ page: '', title: 'Master Schedule' }] as const;
+const ADMIN_NAV = [
+  { page: '', title: 'Master Schedule' },
+  { page: 'students', title: 'Students' },
+] as const;
 
 const CONNECTORS_NAV = { page: 'connectors', title: 'Claude Connectors' } as const;
 
@@ -513,10 +517,27 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const [page, id] = route.path;
   const cp = Number(id);
-  if (cp) lastSection = cp;
+  if (cp && page !== 'students') lastSection = cp;
 
   let content: ReactNode;
   if (page === 'connectors' && session.mcp) content = <ConnectorsPage />;
+  else if (session.user.profile === 'admin' && page === 'students')
+    content = cp ? (
+      <StudentProfilePage
+        key={cp}
+        studentId={cp}
+        tab={route.path[2] ?? 'summary'}
+        mp={Number(route.query.get('mp')) || undefined}
+        cp={Number(route.query.get('cp')) || undefined}
+        all={route.query.get('all') === '1'}
+      />
+    ) : (
+      <StudentSearchPage
+        q={route.query.get('q') ?? ''}
+        grade={Number(route.query.get('grade')) || 0}
+        inactive={route.query.get('inactive') === '1'}
+      />
+    );
   else if (session.user.profile === 'admin')
     content = !page ? (
       <MasterSchedulePage

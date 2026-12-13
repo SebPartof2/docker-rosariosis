@@ -167,17 +167,18 @@ function _nextStudentSchedule( $student_id, $date )
 }
 
 /**
- * Grades in each graded course of the quarter (session quarter), whoever teaches it:
+ * Grades in each graded course of the quarter, whoever teaches it:
  * the current grade book total (FinalGradesQtrOrProCalculate(), with that
  * course's teacher's gradebook configuration) and the posted quarter grade.
  *
  * @param int $student_id Student ID.
+ * @param int $mp_id      Quarter ID, 0 for the session quarter.
  *
  * @return array|null markingPeriod, courses. Null when there is no quarter.
  */
-function _nextStudentGrades( $student_id )
+function _nextStudentGrades( $student_id, $mp_id = 0 )
 {
-	$mp_id = (int) UserMP();
+	$mp_id = $mp_id ? (int) $mp_id : (int) UserMP();
 
 	if ( ! $mp_id )
 	{
@@ -216,38 +217,12 @@ function _nextStudentGrades( $student_id )
 
 	$courses = [];
 
-	global $_ROSARIO;
-
 	foreach ( (array) $courses_RET as $course )
 	{
-		/**
-		 * FinalGradesQtrOrProCalculate() lists students with GetStuList(), which for a
-		 * teacher is limited to the session's course period (UserCoursePeriod()) and
-		 * its teacher. Run it as the course's teacher on that course period, as
-		 * FinalGradesGetAssignmentsPoints() does for admins, then restore the session.
-		 */
-		$user = $_ROSARIO['User'];
-
-		$had_cp = array_key_exists( 'UserCoursePeriod', $_SESSION );
-
-		$session_cp = $had_cp ? $_SESSION['UserCoursePeriod'] : null;
-
-		UserImpersonateTeacher( (int) $course['TEACHER_ID'] );
-
-		$_SESSION['UserCoursePeriod'] = $course['COURSE_PERIOD_ID'];
-
-		$totals = FinalGradesQtrOrProCalculate( $course['COURSE_PERIOD_ID'], $mp_id );
-
-		$_ROSARIO['User'] = $user;
-
-		if ( $had_cp )
+		$totals = NextAsTeacher( $course['TEACHER_ID'], $course['COURSE_PERIOD_ID'], function() use ( $course, $mp_id )
 		{
-			$_SESSION['UserCoursePeriod'] = $session_cp;
-		}
-		else
-		{
-			unset( $_SESSION['UserCoursePeriod'] );
-		}
+			return FinalGradesQtrOrProCalculate( $course['COURSE_PERIOD_ID'], $mp_id );
+		} );
 
 		$total = issetVal( $totals[ $student_id ][1], [] );
 
@@ -276,6 +251,53 @@ function _nextStudentGrades( $student_id )
 		],
 		'courses' => $courses,
 	];
+}
+
+/**
+ * Run grade calculations as a section's teacher
+ *
+ * FinalGradesQtrOrProCalculate() lists students with GetStuList(), which for a
+ * teacher is limited to the session's course period (UserCoursePeriod()) and
+ * its teacher. Run it as the course's teacher on that course period, as
+ * FinalGradesGetAssignmentsPoints() does for admins, then restore the session.
+ *
+ * @param int      $teacher_id       Teacher (staff) ID.
+ * @param int      $course_period_id Course period ID.
+ * @param callable $callback         What to run.
+ *
+ * @return mixed What the callback returns.
+ */
+function NextAsTeacher( $teacher_id, $course_period_id, $callback )
+{
+	global $_ROSARIO;
+
+	$user = $_ROSARIO['User'];
+
+	$had_cp = array_key_exists( 'UserCoursePeriod', $_SESSION );
+
+	$session_cp = $had_cp ? $_SESSION['UserCoursePeriod'] : null;
+
+	UserImpersonateTeacher( (int) $teacher_id );
+
+	$_SESSION['UserCoursePeriod'] = (string) (int) $course_period_id;
+
+	try
+	{
+		return $callback();
+	}
+	finally
+	{
+		$_ROSARIO['User'] = $user;
+
+		if ( $had_cp )
+		{
+			$_SESSION['UserCoursePeriod'] = $session_cp;
+		}
+		else
+		{
+			unset( $_SESSION['UserCoursePeriod'] );
+		}
+	}
 }
 
 /**

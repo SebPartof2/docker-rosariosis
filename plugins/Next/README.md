@@ -44,6 +44,13 @@ where it has them:
   does. The roster needs Students > Student Info or Scheduling > Schedule.
   Double-booked slots (same teacher or room, a common day, overlapping terms)
   are found in the app.
+- Students (admin, read-only): search and profile need Students > Student Info,
+  scoped to the admin's school and school year. Each field category follows its
+  Student Info tab permission (Addresses & Contacts for addresses and contacts),
+  the schedule needs Scheduling > Schedule, grades need Grades > Student Grades.
+  The per-course breakdown (categories, weights, every assignment of the quarter)
+  is calculated as the course's teacher (`NextAsTeacher()`), so it matches their
+  Gradebook. Report card grades are the posted `student_report_card_grades`.
 
 - First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
   show its first-login form after sign-in (Force password change on first login,

@@ -29,6 +29,10 @@
  * Admins:
  * GET  api.php?action=master-schedule[&mp=ID]
  * GET  api.php?action=master-section&cp=ID[&mp=ID]
+ * GET  api.php?action=students[&q=TEXT][&grade=ID][&inactive=1]
+ * GET  api.php?action=student-profile&id=ID
+ * GET  api.php?action=student-grades&id=ID[&mp=ID]
+ * GET  api.php?action=student-course&id=ID&cp=ID[&mp=ID]
  *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
@@ -113,7 +117,7 @@ $action = isset( $_GET['action'] ) ? (string) $_GET['action'] : '';
 require_once __DIR__ . '/includes/FirstLogin.fnc.php';
 
 // Admin actions; every other action except session and first-login is for teachers.
-$admin_actions = [ 'master-schedule', 'master-section' ];
+$admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -295,6 +299,44 @@ switch ( $method . ' ' . $action )
 		require_once __DIR__ . '/includes/MasterSchedule.fnc.php';
 
 		NextApiSend( 200, NextMasterSection( NextApiIntParam( 'cp' ), NextApiIntParam( 'mp' ) ) );
+
+	case 'GET students':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+
+		NextApiSend( 200, NextAdminStudentSearch(
+			isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? $_GET['q'] : '',
+			NextApiIntParam( 'grade' ),
+			! empty( $_GET['inactive'] )
+		) );
+
+	case 'GET student-profile':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+
+		NextApiSend( 200, NextAdminStudent( NextApiIntParam( 'id' ) ) );
+
+	case 'GET student-grades':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+
+		NextApiSend( 200, NextAdminStudentGrades( NextApiIntParam( 'id' ), NextApiIntParam( 'mp' ) ) );
+
+	case 'GET student-course':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+
+		NextApiSend( 200, NextAdminStudentCourse(
+			NextApiIntParam( 'id' ),
+			NextApiIntParam( 'cp' ),
+			NextApiIntParam( 'mp' )
+		) );
 
 	default:
 

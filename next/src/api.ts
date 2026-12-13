@@ -449,6 +449,161 @@ export interface MasterSection {
   classicUrl: string;
 }
 
+// Admin: students ---------------------------------------------------------------
+
+export interface StudentListItem {
+  studentId: number;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameSuffix: string;
+  grade: string | null;
+  /** Enrolled on the (sim) date. */
+  active: boolean;
+  start: string | null;
+  end: string | null;
+  photo: string | null;
+}
+
+export interface StudentSearch {
+  /** Matches in all; students holds at most limit of them. */
+  total: number;
+  limit: number;
+  gradeLevels: { id: number; title: string; shortName: string }[];
+  students: StudentListItem[];
+}
+
+export interface StudentContact {
+  name: string;
+  relation: string | null;
+  custody: boolean;
+  emergency: boolean;
+  homePhone: string | null;
+  details: { title: string; value: string }[];
+}
+
+export interface StudentClass {
+  coursePeriodId: number;
+  courseTitle: string;
+  subject: string;
+  sectionCode: string;
+  room: string | null;
+  teacher: string;
+  teacherShort: string;
+  graded: boolean;
+  meetings: { period: string; periodTitle: string; days: string }[];
+  term: { id: number; title: string; shortName: string; type: string; startDate: string; endDate: string } | null;
+  /** Dates the student is in the class. */
+  start: string | null;
+  end: string | null;
+}
+
+export interface StudentProfile {
+  studentId: number;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameSuffix: string;
+  gradeLevel: string | null;
+  grade: string | null;
+  active: boolean;
+  photo: string | null;
+  username: string | null;
+  lastLogin: string | null;
+  /** Null without the General Info tab. */
+  enrollment: { start: string | null; end: string | null; enrollmentCode: string | null; dropCode: string | null; calendar: string | null } | null;
+  /** Student field categories (General Info, Medical, ...); values are text, dates ISO, null when empty. */
+  categories: { id: number; title: string; fields: { id: number; title: string; type: string; value: string | null }[] }[];
+  addresses:
+    | {
+        address: string | null;
+        city: string | null;
+        state: string | null;
+        zip: string | null;
+        phone: string | null;
+        mailing: { address: string | null; city: string | null; state: string | null; zip: string | null } | null;
+        residence: boolean;
+        mailingAddress: boolean;
+        busPickup: boolean;
+        busDropoff: boolean;
+      }[]
+    | null;
+  contacts: StudentContact[] | null;
+  /** Every class of the year, dropped ones included; null without Scheduling > Schedule. */
+  schedule: StudentClass[] | null;
+  canGrades: boolean;
+  today: string;
+  classicUrl: string;
+}
+
+export interface PostedGrade {
+  letter: string | null;
+  percent: number | null;
+}
+
+export interface StudentGrades {
+  markingPeriod: { id: number; title: string; shortName: string };
+  markingPeriods: MarkingPeriod[];
+  currentMarkingPeriodId: number;
+  showPercent: boolean;
+  showLetter: boolean;
+  courses: {
+    coursePeriodId: number;
+    period: string;
+    courseTitle: string;
+    subject: string;
+    sectionCode: string;
+    teacher: string;
+    /** Grade book total now. */
+    percent: number | null;
+    letter: string | null;
+    /** Quarter grade on the report card. */
+    posted: PostedGrade | null;
+  }[];
+  reportCard: {
+    markingPeriods: { id: number; title: string; shortName: string; type: string }[];
+    courses: { coursePeriodId: number | null; courseTitle: string; teacher: string; grades: Record<string, PostedGrade & { comment: string }> }[];
+  };
+}
+
+export interface StudentCourseBreakdown {
+  coursePeriodId: number;
+  courseTitle: string;
+  sectionCode: string;
+  teacher: string;
+  markingPeriodId: number;
+  /** Categories weighted (the teacher's Grades > Configuration). */
+  weighted: boolean;
+  weightAssignments: boolean;
+  showPercent: boolean;
+  showLetter: boolean;
+  total: { percent: number | null; letter: string | null; points: { earned: number; possible: number } | null };
+  types: {
+    id: number;
+    title: string;
+    color: string | null;
+    /** Share of the grade, 0-1. */
+    weight: number | null;
+    percent: number | null;
+    points: { earned: number; possible: number } | null;
+  }[];
+  assignments: {
+    id: number;
+    typeId: number;
+    title: string;
+    possible: number;
+    weight: number | null;
+    assignedDate: string | null;
+    dueDate: string | null;
+    /** -1: excused. */
+    points: number | null;
+    letter: string | null;
+    comment: string;
+    /** missing: due with no grade, counts as 0. */
+    status: 'graded' | 'excused' | 'missing' | 'upcoming';
+  }[];
+}
+
 export const api = {
   session: () => request<Session>('GET', 'session'),
   teachingCenter: (date?: string) => request<TeachingCenter>('GET', 'teaching-center', { date }),
@@ -488,6 +643,11 @@ export const api = {
   firstLogin: (password: string) => request<Session>('POST', 'first-login', {}, { password }),
   masterSchedule: (mp?: number) => request<MasterSchedule>('GET', 'master-schedule', { mp }),
   masterSection: (cp: number, mp?: number) => request<MasterSection>('GET', 'master-section', { cp, mp }),
+  students: (q: string, grade?: number, inactive?: boolean) =>
+    request<StudentSearch>('GET', 'students', { q, grade, inactive: inactive ? 1 : undefined }),
+  studentProfile: (id: number) => request<StudentProfile>('GET', 'student-profile', { id }),
+  studentGrades: (id: number, mp?: number) => request<StudentGrades>('GET', 'student-grades', { id, mp }),
+  studentCourse: (id: number, cp: number, mp: number) => request<StudentCourseBreakdown>('GET', 'student-course', { id, cp, mp }),
 };
 
 /**

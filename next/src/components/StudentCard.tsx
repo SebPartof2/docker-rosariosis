@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, type StudentCard as Card } from '../api';
+import { api, ApiError, type StudentCard as Card, type StudentContact } from '../api';
 import { mdy, pct } from '../format';
 import { Dialog } from './Dialog';
 import { SubjectIcon } from './SubjectIcon';
@@ -177,35 +177,7 @@ export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId:
           {card.contacts && (
             <section>
               <h3>Contacts</h3>
-              {card.contacts.length === 0 ? (
-                <p className="muted">No contacts on file.</p>
-              ) : (
-                card.contacts.map((p, i) => (
-                  <div key={i} className="contact">
-                    <div>
-                      <b>{p.name}</b>
-                      {p.relation && <span className="muted"> · {p.relation}</span>}
-                      {(p.custody || p.emergency) && (
-                        <span className="tags">
-                          {p.custody && <span>Custody</span>}
-                          {p.emergency && <span>Emergency</span>}
-                        </span>
-                      )}
-                    </div>
-                    {p.homePhone && (
-                      <div>
-                        Home <a href={`tel:${p.homePhone}`}>{p.homePhone}</a>
-                      </div>
-                    )}
-                    {p.details.map((d, j) => (
-                      <div key={j}>
-                        {d.title}{' '}
-                        {/@/.test(d.value) ? <a href={`mailto:${d.value}`}>{d.value}</a> : /^[\d\s()+.-]{7,}$/.test(d.value) ? <a href={`tel:${d.value}`}>{d.value}</a> : d.value}
-                      </div>
-                    ))}
-                  </div>
-                ))
-              )}
+              <ContactList contacts={card.contacts} />
             </section>
           )}
 
@@ -215,5 +187,39 @@ export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId:
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** Contacts: name, relation, custody / emergency, phones and emails as links. */
+export function ContactList({ contacts }: { contacts: StudentContact[] }) {
+  if (contacts.length === 0) return <p className="muted">No contacts on file.</p>;
+  return (
+    <>
+      {contacts.map((p, i) => (
+        <div key={i} className="contact">
+          <div>
+            <b>{p.name}</b>
+            {p.relation && <span className="muted"> · {p.relation}</span>}
+            {(p.custody || p.emergency) && (
+              <span className="tags">
+                {p.custody && <span>Custody</span>}
+                {p.emergency && <span>Emergency</span>}
+              </span>
+            )}
+          </div>
+          {p.homePhone && (
+            <div>
+              Home <a href={`tel:${p.homePhone}`}>{p.homePhone}</a>
+            </div>
+          )}
+          {p.details.map((d, j) => (
+            <div key={j}>
+              {d.title}{' '}
+              {/@/.test(d.value) ? <a href={`mailto:${d.value}`}>{d.value}</a> : /^[\d\s()+.-]{7,}$/.test(d.value) ? <a href={`tel:${d.value}`}>{d.value}</a> : d.value}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
   );
 }

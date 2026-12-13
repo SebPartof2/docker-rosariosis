@@ -71,3 +71,8 @@ export function href(path: string, query: Record<string, string | number | undef
 export function navigate(path: string, query: Record<string, string | number | undefined> = {}) {
   window.location.hash = href(path, query);
 }
+
+/** Change the address without a new history entry (search filters as they change). */
+export function replaceRoute(path: string, query: Record<string, string | number | undefined> = {}) {
+  window.location.replace(href(path, query));
+}
