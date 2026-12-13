@@ -952,6 +952,8 @@ export interface Connector {
   canRequests: boolean;
   /** Student profile and grade tools (administrators' connectors), run as the owner. */
   canStudents: boolean;
+  /** Office absence tools (administrators' connectors), run as the owner. */
+  canOfficeAttendance: boolean;
   createdAt: string;
   lastUsedAt: string | null;
   /** Claude holds a valid token. */
@@ -977,6 +979,7 @@ export interface ConnectorInput {
   canAttendance: boolean;
   canRequests: boolean;
   canStudents: boolean;
+  canOfficeAttendance: boolean;
 }
 
 /** Answer of a change that makes a client secret (shown once). */

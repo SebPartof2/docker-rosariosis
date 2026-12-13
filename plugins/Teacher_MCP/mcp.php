@@ -12,7 +12,7 @@
  * @package Teacher MCP plugin
  */
 
-define( 'TEACHER_MCP_VERSION', '1.1' );
+define( 'TEACHER_MCP_VERSION', '1.2' );
 
 ini_set( 'display_errors', '0' );
 
@@ -21,6 +21,7 @@ require_once __DIR__ . '/includes/Protocol.fnc.php';
 require_once __DIR__ . '/includes/Tools.fnc.php';
 require_once __DIR__ . '/includes/Requests.fnc.php';
 require_once __DIR__ . '/includes/Students.fnc.php';
+require_once __DIR__ . '/includes/OfficeAttendance.fnc.php';
 
 /**
  * Send a JSON response and exit

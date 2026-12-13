@@ -7,9 +7,10 @@
  * Each user sees and manages their own connectors only.
  *
  * GET  api.php?action=connectors
- * POST api.php?action=connector            { id?, title, teacherIds, canGrades, canAttendance, canRequests, canStudents }
- *   canRequests, canStudents (administrators only): course request tools, student
- *   profile and grade tools, run as the owner; teacherIds may then be empty.
+ * POST api.php?action=connector            { id?, title, teacherIds, canGrades, canAttendance, canRequests, canStudents, canOfficeAttendance }
+ *   canRequests, canStudents, canOfficeAttendance (administrators only): course request
+ *   tools, student profile and grade tools, office absence tools, run as the owner;
+ *   teacherIds may then be empty.
  * POST api.php?action=connector-secret     { id }  New client secret (the old one stops working)
  * POST api.php?action=connector-disconnect { id }  Sign Claude out (delete its tokens)
  * POST api.php?action=connector-delete     { id }
@@ -176,6 +177,7 @@ function TeacherMcpConnectorsPayload()
 			'canAttendance' => $connector['CAN_ATTENDANCE'] === 'Y',
 			'canRequests' => $connector['CAN_REQUESTS'] === 'Y',
 			'canStudents' => $connector['CAN_STUDENTS'] === 'Y',
+			'canOfficeAttendance' => $connector['CAN_OFFICE_ATTENDANCE'] === 'Y',
 			'createdAt' => $connector['CREATED_AT'],
 			'lastUsedAt' => $connector['LAST_USED_AT'],
 			'connected' => (bool) DBGetOne( "SELECT 1

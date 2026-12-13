@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS teacher_mcp_connectors (
     can_attendance varchar(1),
     can_requests varchar(1),
     can_students varchar(1),
+    can_office_attendance varchar(1),
     last_used_at timestamp,
     created_at timestamp DEFAULT current_timestamp
 );

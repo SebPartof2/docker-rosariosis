@@ -13,11 +13,11 @@ You make connectors in Next, on the **Claude Connectors** page (`/next/#/connect
 - Each connector has a name, its teachers and two permissions: *Take attendance*,
   and *Enter grades* (grades, assignments, categories, final grades). Viewing is
   always allowed.
-- An administrator can also allow two permissions of their own: *View student
-  profiles and grades* (any student of the school) and *View and edit course
-  requests* (Scheduling > Requests). Those tools run as the administrator who
-  owns the connector, not as a teacher. A connector with either may have no
-  teachers.
+- An administrator can also allow permissions of their own: *View student
+  profiles and grades* (any student of the school), *Add office absences*
+  (Attendance > Add Absences) and *View and edit course requests* (Scheduling >
+  Requests). Those tools run as the administrator who owns the connector, not as
+  a teacher. A connector with any of them may have no teachers.
 - Making a connector shows an OAuth client ID and secret. The secret is shown
   once; *New secret* replaces it.
 - *Sign Claude out* deletes Claude's tokens. *Delete* removes the connector.
@@ -79,6 +79,10 @@ connector has more than one teacher, and optional when it has one.
 | `get_student_profile` | Student Info: enrollment, field categories, addresses and contacts, schedule | Student profiles |
 | `get_student_grades` | Each course's grade book grade for a quarter, and posted report card grades | Student profiles |
 | `get_student_course_grades` | One course's categories and assignments with the student's scores | Student profiles |
+| `get_office_attendance_options` | Attendance codes, periods that take attendance, today, the year's first and last school days | Office absences |
+| `find_attendance_students` | Students enrolled today by name or ID, grade level | Office absences |
+| `get_student_attendance` | A student's daily state and period codes (office or teacher entry, reason), up to 62 days | Office absences |
+| `add_office_absences` | An office code for up to 1,000 students and 31 school days, all or some periods | Office absences |
 
 Course request tools take no `teacher_id`. They follow the classic program's
 rules: one request per course per student (a duplicate is skipped and
@@ -92,6 +96,15 @@ and follow the owner's permissions: *Students > Student Info* to use them at all
 its tabs for the field categories and contacts, *Scheduling > Schedule* for the
 schedule, and *Grades > Student Grades* for grades. Parts the owner may not see
 come back as `null`.
+
+Office absence tools take no `teacher_id` either. They do what *Attendance >
+Add Absences* does: each chosen period the student is scheduled in that day, in
+a section that takes attendance, gets the code with `ADMIN='Y'`. The teacher's
+own entry stays in `ATTENDANCE_TEACHER_CODE`, the office code wins, and daily
+attendance is recalculated (the reason is also the day's comment). Like the
+classic program, nothing is deleted: to correct an entry, add the right code.
+The owner needs *Attendance > Add Absences*: to use it for reading, to edit it
+for adding.
 
 Tools call the Next API functions (`plugins/Next/includes`) as the teacher. The
 rules are therefore those of Next and the classic programs: the teacher's
@@ -113,12 +126,12 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - Only the connector's owner can approve it. Checked again on every call: the
   owner is still an administrator (or the same teacher), the teachers are still
   teachers, and the school year has not changed. Only an administrator can
-  allow course requests or student profiles. After rollover, connectors stop
+  allow course requests, student profiles or office absences. After rollover, connectors stop
   working; make new ones.
 - `mcp.php` and `token.php` run without a RosarioSIS cookie, on a session that
   is never saved. Each request acts as one teacher.
 - Every tool call is written to the PHP error log (`docker logs`), with the
-  connector, the teacher (or the owner, for course requests and student profiles)
+  connector, the teacher (or the owner, for the administrator's tools)
   and the arguments.
 - Student information Claude reads is sent to Anthropic. Check your school's
   rules before connecting.
@@ -133,6 +146,7 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - `includes/Protocol.fnc.php`, `includes/Tools.fnc.php`: MCP messages and tools.
 - `includes/Requests.fnc.php`: course request tools.
 - `includes/Students.fnc.php`: student profile and grade tools.
+- `includes/OfficeAttendance.fnc.php`: office absence tools.
 - `install.sql`: tables (PostgreSQL).
 
 The older `MCP_Server` plugin is a separate read-only server that uses bearer

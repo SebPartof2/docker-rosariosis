@@ -345,7 +345,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	] + TeacherMcpRequestTools() + TeacherMcpStudentTools();
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools();
 }
 
 /**
@@ -523,6 +523,7 @@ function TeacherMcpToolListTeachers( $args, $connector )
 		'can_edit_grades' => $connector['CAN_GRADES'] === 'Y',
 		'can_edit_course_requests' => $connector['CAN_REQUESTS'] === 'Y',
 		'can_view_student_profiles_and_grades' => $connector['CAN_STUDENTS'] === 'Y',
+		'can_add_office_absences' => $connector['CAN_OFFICE_ATTENDANCE'] === 'Y',
 		'school_year' => (int) Config( 'SYEAR' ) . '-' . ( (int) Config( 'SYEAR' ) + 1 ),
 		'today' => DBDate(),
 	];

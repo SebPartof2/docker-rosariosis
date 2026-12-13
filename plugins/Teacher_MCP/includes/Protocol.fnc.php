@@ -152,6 +152,14 @@ function TeacherMcpInitialize( $params, $connector )
 			'run as the administrator who made this connection, with no teacher_id.';
 	}
 
+	if ( $connector['CAN_OFFICE_ATTENDANCE'] === 'Y' )
+	{
+		$requests .= ' Office absences (Attendance > Add Absences): get_office_attendance_options, find_attendance_students, ' .
+			'get_student_attendance and add_office_absences cover every student of the school, run as the administrator who ' .
+			'made this connection, with no teacher_id. An office code overrides the teacher\'s for those periods. ' .
+			'Confirm the students, dates, periods and code with the user before adding, and report what you changed.';
+	}
+
 	return [
 		'protocolVersion' => $version,
 		'capabilities' => [ 'tools' => [ 'listChanged' => false ] ],

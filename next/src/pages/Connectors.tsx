@@ -24,14 +24,18 @@ function when(ts: string | null): string {
 /** Claude connectors: OAuth clients for Claude (Teacher_MCP plugin). */
 /** Administrators' permissions, run as the owner rather than as a teacher. */
 function ownerParts(c: Connector): string[] {
-  return [c.canStudents && 'student profiles and grades', c.canRequests && 'course requests'].filter((x): x is string => !!x);
+  return [c.canStudents && 'student profiles and grades', c.canOfficeAttendance && 'office absences', c.canRequests && 'course requests'].filter((x): x is string => !!x);
 }
 
 function canText(c: Connector): string {
   const parts = c.teachers.length
     ? ['View', c.canAttendance && 'take attendance', c.canGrades && 'enter grades']
     : [];
-  parts.push(c.canStudents && 'view student profiles and grades', c.canRequests && 'edit course requests');
+  parts.push(
+    c.canStudents && 'view student profiles and grades',
+    c.canOfficeAttendance && 'add office absences',
+    c.canRequests && 'edit course requests',
+  );
   const text = parts.filter(Boolean).join(', ');
   return text ? text[0].toUpperCase() + text.slice(1) : 'Nothing';
 }
@@ -98,7 +102,7 @@ export function ConnectorsPage() {
         <p>
           A connector lets Claude work in RosarioSIS {admin ? 'as the teachers you pick' : 'as you'}: look up sections, rosters, students, attendance and
           grades, and, if you allow it, take attendance and enter grades. Claude has the same permissions as {admin ? 'those teachers' : 'you'} in RosarioSIS.
-          {admin && ' You can also let Claude view any student\'s profile and grades, and view and edit course requests; that runs as you, with your permissions.'}
+          {admin && ' You can also let Claude view any student\'s profile and grades, add office absences, and view and edit course requests; that runs as you, with your permissions.'}
         </p>
         <ol>
           <li>Click <b>New connector</b> below and copy the details it shows.</li>
@@ -227,6 +231,7 @@ function ConnectorDialog({
   const [canGrades, setCanGrades] = useState(connector?.canGrades ?? false);
   const [canRequests, setCanRequests] = useState(connector?.canRequests ?? false);
   const [canStudents, setCanStudents] = useState(connector?.canStudents ?? false);
+  const [canOfficeAttendance, setCanOfficeAttendance] = useState(connector?.canOfficeAttendance ?? false);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -243,12 +248,21 @@ function ConnectorDialog({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError('Give the connector a name.');
-    if (data.chooseTeachers && !teacherIds.length && !canRequests && !canStudents)
-      return setError('Pick at least one teacher, or allow student profiles or course requests.');
+    if (data.chooseTeachers && !teacherIds.length && !canRequests && !canStudents && !canOfficeAttendance)
+      return setError('Pick at least one teacher, or allow student profiles, office absences or course requests.');
     setBusy(true);
     setError('');
     try {
-      const d = await mcpApi.save({ id: connector?.id, title: title.trim(), teacherIds, canGrades, canAttendance, canRequests, canStudents });
+      const d = await mcpApi.save({
+        id: connector?.id,
+        title: title.trim(),
+        teacherIds,
+        canGrades,
+        canAttendance,
+        canRequests,
+        canStudents,
+        canOfficeAttendance,
+      });
       onSaved(d, !connector);
     } catch (err) {
       setError(errorText(err, 'Could not save. Try again.'));
@@ -317,11 +331,15 @@ function ConnectorDialog({
                 View any student's profile, schedule and grades (Students &gt; Student Info, Grades &gt; Student Grades)
               </label>
               <label className="check">
+                <input type="checkbox" checked={canOfficeAttendance} onChange={(e) => setCanOfficeAttendance(e.target.checked)} />
+                View any student's attendance and add office absences (Attendance &gt; Add Absences)
+              </label>
+              <label className="check">
                 <input type="checkbox" checked={canRequests} onChange={(e) => setCanRequests(e.target.checked)} />
                 View and edit students' course requests (Scheduling &gt; Requests)
               </label>
               <span className="hint">
-                These two run as you, with your RosarioSIS permissions, not as a teacher. With either on, the teacher list can stay empty.
+                These run as you, with your RosarioSIS permissions, not as a teacher. With any of them on, the teacher list can stay empty.
               </span>
             </>
           )}

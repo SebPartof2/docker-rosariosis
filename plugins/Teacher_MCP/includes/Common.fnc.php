@@ -186,7 +186,7 @@ function TeacherMcpInstall()
 		return;
 	}
 
-	// Added in 1.1: administrators' permissions (course requests, student profiles and grades).
+	// Added in 1.1 and 1.2: administrators' permissions (course requests, student profiles and grades, office absences).
 	foreach ( TeacherMcpOwnerPermissions() as $permission )
 	{
 		$column = strtolower( $permission['column'] );
@@ -230,6 +230,16 @@ function TeacherMcpOwnerPermissions()
 			'label' => 'View any student\'s profile, schedule and grades (Students > Student Info, Grades > Student Grades), as you',
 			'short' => 'student profiles and grades',
 			'what' => 'view student profiles and grades',
+		],
+		'office_attendance' => [
+			'column' => 'CAN_OFFICE_ATTENDANCE',
+			'payload' => 'canOfficeAttendance',
+			'program' => 'Attendance/AddAbsences.php',
+			'program_title' => 'Attendance > Add Absences',
+			'write' => true,
+			'label' => 'View any student\'s attendance and add office absences (Attendance > Add Absences), as you',
+			'short' => 'office absences',
+			'what' => 'add office absences',
 		],
 	];
 }
@@ -289,7 +299,7 @@ function TeacherMcpConnector( $column, $value )
 	}
 
 	$row = DBGet( "SELECT ID,SYEAR,OWNER_STAFF_ID,TITLE,CLIENT_ID,CLIENT_SECRET_HASH,TEACHER_IDS,
-		CAN_GRADES,CAN_ATTENDANCE,CAN_REQUESTS,CAN_STUDENTS,CREATED_AT,LAST_USED_AT
+		CAN_GRADES,CAN_ATTENDANCE,CAN_REQUESTS,CAN_STUDENTS,CAN_OFFICE_ATTENDANCE,CREATED_AT,LAST_USED_AT
 		FROM teacher_mcp_connectors
 		WHERE " . ( $column === 'ID' ? "ID='" . (int) $value . "'" : "CLIENT_ID='" . $value . "'" ) );
 
