@@ -989,3 +989,201 @@ export const mcpApi = {
   disconnect: (id: number) => request<Connectors>('POST', 'connector-disconnect', {}, { id }, MCP_API),
   remove: (id: number) => request<Connectors>('POST', 'connector-delete', {}, { id }, MCP_API),
 };
+
+// ---------------------------------------------------------------------------
+// Graduation requirements (admins, per school)
+// ---------------------------------------------------------------------------
+
+export interface GradGroup {
+  id: number;
+  title: string;
+  /** Matches the Credit Category of grades typed in Edit Report Card Grades (10 characters). */
+  code: string;
+}
+
+export interface GradTag {
+  id: number;
+  title: string;
+}
+
+export interface GradSub {
+  id?: string;
+  title: string;
+  credits: number;
+  tagIds: number[];
+}
+
+export interface GradRequirement {
+  id?: string;
+  title: string;
+  kind: 'groups' | 'electives';
+  credits: number;
+  groupIds: number[];
+  subs: GradSub[];
+}
+
+export interface GradPlan {
+  id: number;
+  title: string;
+  description: string;
+  totalCredits: number;
+  requirements: GradRequirement[];
+  students: number;
+  updatedAt: string | null;
+}
+
+export interface GradPlanSummary {
+  id: number;
+  title: string;
+  description: string;
+  totalCredits: number;
+  requirements: number;
+  students: number;
+}
+
+export interface GradCourse {
+  courseId: number;
+  title: string;
+  shortName: string;
+  subjectId: number;
+  credits: number | null;
+  sections: number;
+  groupId: number | null;
+  tagIds: number[];
+  repeatable: boolean;
+  /** Has settings, its own or another year's. */
+  mapped: boolean;
+  /** Settings taken from the same course in another year. */
+  inherited: boolean;
+}
+
+export interface GradSetup {
+  groups: GradGroup[];
+  tags: GradTag[];
+  plans: GradPlanSummary[];
+  subjects: { id: number; title: string }[];
+  courses: GradCourse[];
+  canSetup: boolean;
+  canAssign: boolean;
+}
+
+export interface GradCourseInput {
+  courseId: number;
+  groupId: number | null;
+  tagIds: number[];
+  repeatable: boolean;
+  inherit?: boolean;
+}
+
+export type GradStatus = 'complete' | 'on_track' | 'behind' | 'no_plan';
+
+export interface GradStudentRow {
+  studentId: number;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameSuffix: string;
+  grade: string | null;
+  planId: number | null;
+  earned: number;
+  inProgress: number;
+  required: number | null;
+  status: GradStatus;
+  short: string[];
+}
+
+export interface GradStudents {
+  gradeLevels: { id: number; title: string; shortName: string }[];
+  plans: { id: number; title: string; totalCredits: number }[];
+  students: GradStudentRow[];
+  canAssign: boolean;
+}
+
+/** One course (a section, or an older course) of the student, its credits counted once. */
+export interface GradAuditCourse {
+  key: string;
+  courseTitle: string;
+  syear: number;
+  otherSchool: boolean;
+  term: string;
+  letter: string | null;
+  earned: number;
+  attempted: number;
+  inProgress: number;
+  current: boolean;
+  groupId: number | null;
+  tagIds: number[];
+  repeatable: boolean;
+  /** course: the course's settings; title: a course of the same title; category: Credit Category; none: no group. */
+  source: 'course' | 'title' | 'category' | 'none';
+  state: 'earned' | 'in_progress' | 'failed' | 'repeat';
+  countedEarned: number;
+  countedInProgress: number;
+}
+
+export interface GradItem {
+  key: string;
+  earned: number;
+  inProgress: number;
+}
+
+export type GradPartStatus = 'met' | 'in_progress' | 'short';
+
+export interface GradAuditSub {
+  id: string;
+  title: string;
+  credits: number;
+  tagIds: number[];
+  earned: number;
+  inProgress: number;
+  needed: number;
+  status: GradPartStatus;
+  items: GradItem[];
+}
+
+export interface GradAuditRequirement extends Omit<GradAuditSub, 'tagIds'> {
+  kind: 'groups' | 'electives';
+  groupIds: number[];
+  subs: GradAuditSub[];
+}
+
+export interface GradAudit {
+  studentId: number;
+  assignedPlanId: number | null;
+  plan: { id: number; title: string; description: string; totalCredits: number } | null;
+  /** Checked against a plan other than the student's own. */
+  whatIf: boolean;
+  plans: { id: number; title: string; totalCredits: number }[];
+  groups: GradGroup[];
+  tags: GradTag[];
+  courses: GradAuditCourse[];
+  audit: {
+    required: number;
+    earned: number;
+    inProgress: number;
+    needed: number;
+    status: Exclude<GradStatus, 'no_plan'>;
+    short: string[];
+    requirements: GradAuditRequirement[];
+    /** Credits beyond every requirement: they count toward the total only. */
+    extra: GradItem[];
+  } | null;
+  today: string;
+  canAssign: boolean;
+  canSetup: boolean;
+}
+
+export const gradApi = {
+  setup: () => request<GradSetup>('GET', 'grad-setup'),
+  saveLists: (body: { groups?: Omit<GradGroup, 'id'>[] | GradGroup[]; tags?: Omit<GradTag, 'id'>[] | GradTag[] }) =>
+    request<GradSetup>('POST', 'grad-lists', {}, body),
+  saveCourses: (courses: GradCourseInput[]) => request<GradSetup>('POST', 'grad-courses', {}, { courses }),
+  plan: (id: number) => request<{ plan: GradPlan; groups: GradGroup[]; tags: GradTag[]; canSetup: boolean }>('GET', 'grad-plan', { id }),
+  savePlan: (body: { id?: number; title: string; description: string; totalCredits: number; requirements: GradRequirement[] }) =>
+    request<{ plan: GradPlan }>('POST', 'grad-plan', {}, body),
+  deletePlan: (id: number) => request<{ deleted: boolean; students: number }>('POST', 'grad-plan-delete', {}, { id }),
+  students: (grade?: number, plan?: number, q?: string) => request<GradStudents>('GET', 'grad-students', { grade, plan, q }),
+  assign: (studentIds: number[], planId: number | null) =>
+    request<{ assigned: number; planId: number | null }>('POST', 'grad-assign', {}, { studentIds, planId }),
+  audit: (id: number, plan?: number) => request<GradAudit>('GET', 'grad-audit', { id, plan }),
+};

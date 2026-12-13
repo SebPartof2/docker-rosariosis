@@ -81,6 +81,27 @@ where it has them:
 - New section (Master Schedule, admin): one section in the live schedule, with
   its course's Course Express settings, named the next "Section N"; same edit
   rights and Course Express needs as loading a plan.
+- Graduation (admin, per school): credit groups, course tags, diploma plans and
+  the plan each student follows (assigned by hand), with each student's audit on
+  the Graduation tab of their profile. Audits need Students > Student Info and
+  Grades > Student Grades; groups, tags, course settings and plans need edit
+  rights on Grades > Grading Scales; assigning plans needs edit rights on
+  Students > Student Info. Tables `next_grad_*` (`graduation.sql`) are created on
+  first use. Credits are the posted `student_report_card_grades` of every year and
+  school (CREDIT_EARNED), plus this year's classes as in progress (the section's
+  credits not posted yet). `credit()` splits a section's credits across marking
+  periods, so each section counts its year grade, else each semester grade, else
+  that semester's quarter grades; progress periods never count. A course's group,
+  tags and "repeatable" are stored by course ID and carry to the same course in
+  other years through `courses.ROLLOVER_ID`. Grades with no course of the school
+  (Edit Report Card Grades, other schools) take the settings of the school's
+  course with the same title, else the group whose code (10 characters) or title
+  is their Credit Category. A course retaken without being repeatable (same
+  rollover chain or same title) counts once: the attempt with the most credits,
+  earned first. Credits fill the requirement that uses their group, in plan
+  order; the rest goes to Electives, else to the total only. Subrequirements
+  count the requirement's credits from courses with one of their tags, each
+  credit serving one subrequirement.
 
 - First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
   show its first-login form after sign-in (Force password change on first login,

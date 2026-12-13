@@ -9,6 +9,7 @@ import {
   type StudentSearch,
 } from '../api';
 import { Page } from '../App';
+import { StudentGraduation } from '../components/Graduation';
 import { Avatar, ContactList } from '../components/StudentCard';
 import { SubjectIcon } from '../components/SubjectIcon';
 import { lastFirst, md, mdy, pct, points } from '../format';
@@ -170,16 +171,32 @@ export function StudentSearchPage({ q, grade, inactive }: { q: string; grade: nu
 // Profile
 // ---------------------------------------------------------------------------
 
-type Tab = 'summary' | 'schedule' | 'grades';
+type Tab = 'summary' | 'schedule' | 'grades' | 'graduation';
 
 const TABS: [Tab, string][] = [
   ['summary', 'Summary'],
   ['schedule', 'Schedule'],
   ['grades', 'Grades'],
+  ['graduation', 'Graduation'],
 ];
 
-/** Student profile: header with identity, then Summary | Schedule | Grades. */
-export function StudentProfilePage({ studentId, tab, mp, cp, all }: { studentId: number; tab: string; mp?: number; cp?: number; all: boolean }) {
+/** Student profile: header with identity, then Summary | Schedule | Grades | Graduation. */
+export function StudentProfilePage({
+  studentId,
+  tab,
+  mp,
+  cp,
+  all,
+  plan,
+}: {
+  studentId: number;
+  tab: string;
+  mp?: number;
+  cp?: number;
+  all: boolean;
+  /** Graduation: another plan to compare with. */
+  plan?: number;
+}) {
   const [data, setData] = useState<StudentProfile | null>(null);
   const [error, setError] = useState('');
 
@@ -211,7 +228,7 @@ export function StudentProfilePage({ studentId, tab, mp, cp, all }: { studentId:
       </Page>
     );
 
-  const tabs = TABS.filter(([t]) => (t === 'schedule' ? data.schedule !== null : t === 'grades' ? data.canGrades : true));
+  const tabs = TABS.filter(([t]) => (t === 'schedule' ? data.schedule !== null : t === 'grades' || t === 'graduation' ? data.canGrades : true));
   const current: Tab = tabs.some(([t]) => t === tab) ? (tab as Tab) : 'summary';
   const name = lastFirst(data);
 
@@ -274,6 +291,7 @@ export function StudentProfilePage({ studentId, tab, mp, cp, all }: { studentId:
       {current === 'summary' && <Summary data={data} />}
       {current === 'schedule' && data.schedule && <Schedule classes={data.schedule} today={data.today} all={all} studentId={studentId} />}
       {current === 'grades' && <Grades key={mp ?? 0} studentId={studentId} mp={mp} cp={cp} />}
+      {current === 'graduation' && <StudentGraduation studentId={studentId} plan={plan} />}
     </Page>
   );
 }

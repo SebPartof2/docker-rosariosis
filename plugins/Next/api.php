@@ -52,6 +52,17 @@
  * GET  api.php?action=section-options
  * POST api.php?action=section-create    { courseId, termId, periodId, teacherId }
  *
+ * Admins, graduation requirements (per school):
+ * GET  api.php?action=grad-setup
+ * POST api.php?action=grad-lists        { groups?, tags? }
+ * POST api.php?action=grad-courses      { courses: [ { courseId, groupId, tagIds, repeatable, inherit? } ] }
+ * GET  api.php?action=grad-plan&id=ID
+ * POST api.php?action=grad-plan         { id?, title, description, totalCredits, requirements }
+ * POST api.php?action=grad-plan-delete  { id }
+ * GET  api.php?action=grad-students[&grade=ID][&plan=ID|-1][&q=TEXT]
+ * POST api.php?action=grad-assign       { studentIds, planId }
+ * GET  api.php?action=grad-audit&id=ID[&plan=ID]
+ *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
  *
@@ -137,7 +148,8 @@ require_once __DIR__ . '/includes/FirstLogin.fnc.php';
 // Admin actions; every other action except session and first-login is for teachers.
 $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course', 'on-track',
 	'plans', 'plan-create', 'plan-rename', 'plan-delete', 'plan', 'plan-lock', 'plan-heartbeat', 'plan-unlock', 'plan-sections',
-	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create' ];
+	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
+	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -405,6 +417,37 @@ switch ( $method . ' ' . $action )
 			case 'POST teacher-rules': NextApiSend( 200, NextTeacherRulesSave( NextApiJsonBody() ) );
 			case 'GET section-options': NextApiSend( 200, NextSectionOptions() );
 			case 'POST section-create': NextApiSend( 200, NextSectionCreate( NextApiJsonBody() ) );
+		}
+
+	case 'GET grad-setup':
+	case 'POST grad-lists':
+	case 'POST grad-courses':
+	case 'GET grad-plan':
+	case 'POST grad-plan':
+	case 'POST grad-plan-delete':
+	case 'GET grad-students':
+	case 'POST grad-assign':
+	case 'GET grad-audit':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Graduation.fnc.php';
+
+		switch ( $method . ' ' . $action )
+		{
+			case 'GET grad-setup': NextApiSend( 200, NextGradSetup() );
+			case 'POST grad-lists': NextApiSend( 200, NextGradListsSave( NextApiJsonBody() ) );
+			case 'POST grad-courses': NextApiSend( 200, NextGradCoursesSave( NextApiJsonBody() ) );
+			case 'GET grad-plan': NextApiSend( 200, NextGradPlanGet( NextApiIntParam( 'id' ) ) );
+			case 'POST grad-plan': NextApiSend( 200, NextGradPlanSave( NextApiJsonBody() ) );
+			case 'POST grad-plan-delete': NextApiSend( 200, NextGradPlanDelete( NextApiJsonBody() ) );
+			case 'GET grad-students':
+				NextApiSend( 200, NextGradStudents(
+					NextApiIntParam( 'grade' ),
+					isset( $_GET['plan'] ) && $_GET['plan'] === '-1' ? -1 : NextApiIntParam( 'plan' ),
+					isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? $_GET['q'] : ''
+				) );
+			case 'POST grad-assign': NextApiSend( 200, NextGradAssign( NextApiJsonBody() ) );
+			case 'GET grad-audit': NextApiSend( 200, NextGradAudit( NextApiIntParam( 'id' ), NextApiIntParam( 'plan' ) ) );
 		}
 
 	default:

@@ -14,6 +14,7 @@ import { StudentProfilePage, StudentSearchPage } from './pages/Students';
 import { OnTrackPage } from './pages/OnTrack';
 import { PlanEditorPage, PlanLoadPage, PlansPage } from './pages/Planning';
 import { TeacherRulesPage } from './pages/TeacherRules';
+import { GradPlanEditorPage, GraduationPage } from './pages/Graduation';
 import { Avatar } from './components/StudentCard';
 import { loadZxcvbn } from './zxcvbn';
 
@@ -427,6 +428,7 @@ const ADMIN_NAV = [
   { page: 'students', title: 'Students' },
   { page: 'on-track', title: 'On Track' },
   { page: 'planning', title: 'Section Planning' },
+  { page: 'graduation', title: 'Graduation' },
 ] as const;
 
 const CONNECTORS_NAV = { page: 'connectors', title: 'Claude Connectors' } as const;
@@ -522,7 +524,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const [page, id] = route.path;
   const cp = Number(id);
-  if (cp && page !== 'students' && page !== 'planning') lastSection = cp;
+  if (cp && page !== 'students' && page !== 'planning' && page !== 'graduation') lastSection = cp;
 
   let content: ReactNode;
   if (page === 'connectors' && session.mcp) content = <ConnectorsPage />;
@@ -535,6 +537,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         mp={Number(route.query.get('mp')) || undefined}
         cp={Number(route.query.get('cp')) || undefined}
         all={route.query.get('all') === '1'}
+        plan={Number(route.query.get('plan')) || undefined}
       />
     ) : (
       <StudentSearchPage
@@ -559,6 +562,18 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
             This page does not exist. <a href={href('/planning')}>Go to Section Planning</a>
           </div>
         </Page>
+      );
+  else if (session.user.profile === 'admin' && page === 'graduation')
+    content =
+      id === 'plans' && route.path[2] ? (
+        <GradPlanEditorPage key={route.path[2]} planId={route.path[2] === 'new' ? 0 : Number(route.path[2]) || -1} />
+      ) : (
+        <GraduationPage
+          tab={id ?? 'plans'}
+          grade={Number(route.query.get('grade')) || undefined}
+          plan={Number(route.query.get('plan')) || undefined}
+          q={route.query.get('q') ?? ''}
+        />
       );
   else if (session.user.profile === 'admin' && page === 'on-track')
     content = (
