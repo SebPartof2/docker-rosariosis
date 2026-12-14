@@ -1220,7 +1220,50 @@ export interface GradAudit {
   canSetup: boolean;
 }
 
+/** Rolling / Retention Options of the student's enrollment. */
+export type GradOutcome = 'next_grade' | 'retain' | 'do_not_enroll' | 'other_school' | 'not_set';
+
+export interface GradReportStudent {
+  studentId: number;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameSuffix: string;
+  outcome: GradOutcome;
+  /** Title of the school, for other_school. */
+  nextSchool: string | null;
+  /** 8th grade: next grade (here or another school); 12th grade: do not enroll. */
+  graduating: boolean;
+  /** Cumulative GPA, weighted by credits, on the school's reporting scale. */
+  gpa: number | null;
+  unweightedGpa: number | null;
+  /** Weighted GPA of the class rank courses. */
+  rankGpa: number | null;
+  rank: number | null;
+  earned: number;
+  inProgress: number;
+  required: number | null;
+  status: GradStatus;
+  planId: number | null;
+}
+
+/** Graduation report of the 8th or 12th grade class. */
+export interface GradReport {
+  title: string;
+  syear: number;
+  yearTitle: string;
+  gradeLevels: { id: number; title: string; kind: 'promotion' | 'graduation' }[];
+  grade: { id: number; title: string; kind: 'promotion' | 'graduation' } | null;
+  asOf?: string;
+  gpaScale?: number;
+  /** Students with a class rank. */
+  classSize?: number;
+  plans?: { id: number; title: string }[];
+  students: GradReportStudent[];
+}
+
 export const gradApi = {
+  report: (grade?: number) => request<GradReport>('GET', 'grad-report', { grade }),
   setup: () => request<GradSetup>('GET', 'grad-setup'),
   saveLists: (body: { groups?: Omit<GradGroup, 'id'>[] | GradGroup[]; tags?: Omit<GradTag, 'id'>[] | GradTag[] }) =>
     request<GradSetup>('POST', 'grad-lists', {}, body),

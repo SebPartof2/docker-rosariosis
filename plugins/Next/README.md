@@ -115,6 +115,19 @@ where it has them:
   final year, behind when a requirement stays short even if every current class
   is passed.
 
+- Graduation Report (Graduation > Graduation Report): the 8th or 12th grade
+  class of the school year (a grade level with 8 or 12 in its short name or
+  title), alphabetical or by class rank, graduating students or the whole
+  class, printable with signature lines. Who graduates comes from the
+  enrollment's Rolling / Retention Options: 8th grade, next grade (at this
+  school or another one); 12th grade, do not enroll after this school year.
+  GPA is cumulative: every posted grade up to the report's year (transfer
+  grades too), the same marking periods as credits, weighted by credits
+  attempted, on the school's reporting scale. Class rank uses the weighted GPA
+  of the courses that affect class rank, among the whole class; ties share a
+  rank. RosarioSIS's own GPA / Class Rank list is per marking period, so its
+  numbers differ. Switch the school year to report on a past class.
+
 - First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
   show its first-login form after sign-in (Force password change on first login,
   or the admin confirming a new installation), `action=session` returns

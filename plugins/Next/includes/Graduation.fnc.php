@@ -1285,14 +1285,18 @@ function NextGradAudit( $student_id, $plan_id )
  * @param array $assigned [ student ID => plan ID or 0 ]
  * @param array $plans    _nextGradPlans()
  * @param array $grades   [ student ID => grade level ID ]
+ * @param array $data     _nextGradLoad() of these students, when already loaded.
  *
  * @return array [ student ID => { earned, inProgress, required, status, short, pace } ]
  */
-function _nextGradSummaries( $assigned, $plans, $grades = [] )
+function _nextGradSummaries( $assigned, $plans, $grades = [], $data = null )
 {
 	$summaries = [];
 
-	$data = _nextGradLoad( array_keys( $assigned ) );
+	if ( $data === null )
+	{
+		$data = _nextGradLoad( array_keys( $assigned ) );
+	}
 
 	foreach ( $assigned as $student_id => $plan_id )
 	{
@@ -1365,6 +1369,7 @@ function _nextGradLoad( $student_ids )
 
 		$lines_RET = DBGet( "SELECT g.ID,g.STUDENT_ID,g.SYEAR,g.SCHOOL_ID,g.MARKING_PERIOD_ID,g.COURSE_PERIOD_ID,
 			g.COURSE_TITLE,g.GRADE_LETTER,g.GRADE_PERCENT,g.CREDIT_ATTEMPTED,g.CREDIT_EARNED,g.CREDIT_CATEGORY,
+			g.WEIGHTED_GP,g.UNWEIGHTED_GP,g.GP_SCALE,g.CLASS_RANK,
 			mp.MP_TYPE,mp.PARENT_ID,mp.TITLE AS MP_TITLE,mp.SHORT_NAME AS MP_SHORT,mp.SORT_ORDER AS MP_SORT,
 			cp.COURSE_ID
 			FROM student_report_card_grades g

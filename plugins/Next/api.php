@@ -63,6 +63,7 @@
  * GET  api.php?action=grad-students[&grade=ID][&plan=ID|-1][&q=TEXT]
  * POST api.php?action=grad-assign       { studentIds, planId }
  * GET  api.php?action=grad-audit&id=ID[&plan=ID]
+ * GET  api.php?action=grad-report[&grade=ID]    8th or 12th grade class: who graduates, GPA, class rank
  *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
@@ -150,7 +151,7 @@ require_once __DIR__ . '/includes/FirstLogin.fnc.php';
 $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course', 'on-track',
 	'plans', 'plan-create', 'plan-rename', 'plan-delete', 'plan', 'plan-lock', 'plan-heartbeat', 'plan-unlock', 'plan-sections',
 	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
-	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit' ];
+	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -437,6 +438,7 @@ switch ( $method . ' ' . $action )
 	case 'GET grad-students':
 	case 'POST grad-assign':
 	case 'GET grad-audit':
+	case 'GET grad-report':
 
 		require_once __DIR__ . '/includes/Section.fnc.php';
 		require_once __DIR__ . '/includes/Graduation.fnc.php';
@@ -457,6 +459,9 @@ switch ( $method . ' ' . $action )
 				) );
 			case 'POST grad-assign': NextApiSend( 200, NextGradAssign( NextApiJsonBody() ) );
 			case 'GET grad-audit': NextApiSend( 200, NextGradAudit( NextApiIntParam( 'id' ), NextApiIntParam( 'plan' ) ) );
+			case 'GET grad-report':
+				require_once __DIR__ . '/includes/GraduationReport.fnc.php';
+				NextApiSend( 200, NextGradReport( NextApiIntParam( 'grade' ) ) );
 		}
 
 	default:

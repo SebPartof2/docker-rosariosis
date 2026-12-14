@@ -5,6 +5,8 @@ import {
   type GradCourse,
   type GradGradeLevel,
   type GradGroup,
+  type GradOutcome,
+  type GradReport,
   type GradPaceSettings,
   type GradPlan,
   type GradRequirement,
@@ -16,18 +18,19 @@ import {
 } from '../api';
 import { Page } from '../App';
 import { cr, GradBar, GradStatusChip } from '../components/Graduation';
-import { lastFirst } from '../format';
+import { lastFirst, mdy } from '../format';
 import { Icon } from '../icons';
 import { href, navigate, replaceRoute, setUnsaved } from '../router';
 
 const AREA = 'Grades';
 
-type Tab = 'plans' | 'courses' | 'students';
+type Tab = 'plans' | 'courses' | 'students' | 'report';
 
 const TABS: [Tab, string][] = [
   ['plans', 'Plans'],
   ['courses', 'Credit Groups & Courses'],
   ['students', 'Students'],
+  ['report', 'Graduation Report'],
 ];
 
 const ERRORS: Record<string, string> = {
@@ -41,6 +44,7 @@ const ERRORS: Record<string, string> = {
   subrequirement_needs_tag: 'Each subrequirement needs at least one tag.',
   bad_field: 'Something is missing or not valid: check names and credits.',
   plan_not_found: 'This plan no longer exists.',
+  grade_not_found: 'This grade level has no graduation report.',
 };
 
 function errorText(e: unknown, fallback: string): string {
@@ -48,7 +52,21 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 /** Graduation requirements: plans, credit groups and course settings, students' plans. */
-export function GraduationPage({ tab, grade, plan, q }: { tab: string; grade?: number; plan?: number; q: string }) {
+export function GraduationPage({
+  tab,
+  grade,
+  plan,
+  q,
+  sort,
+  show,
+}: {
+  tab: string;
+  grade?: number;
+  plan?: number;
+  q: string;
+  sort?: string;
+  show?: string;
+}) {
   const [data, setData] = useState<GradSetup | null>(null);
   const [error, setError] = useState('');
   const current: Tab = TABS.some(([t]) => t === tab) ? (tab as Tab) : 'plans';
@@ -65,7 +83,7 @@ export function GraduationPage({ tab, grade, plan, q }: { tab: string; grade?: n
 
   return (
     <Page title="Graduation" area={AREA}>
-      <div className="panel gr-head">
+      <div className="panel gr-head no-print">
         <p className="muted">
           Credits come from posted grades in RosarioSIS, including transfer grades typed in Edit Report Card Grades. Each course belongs to a credit group;
           plans ask for credits by group, and subrequirements ask for courses with a tag. Classes in progress show what a student will have if they pass.
@@ -81,6 +99,7 @@ export function GraduationPage({ tab, grade, plan, q }: { tab: string; grade?: n
       {current === 'plans' && <PlansTab data={data} onChange={setData} />}
       {current === 'courses' && <CoursesTab data={data} onChange={setData} />}
       {current === 'students' && <StudentsTab grade={grade} plan={plan} q={q} />}
+      {current === 'report' && <ReportTab grade={grade} sort={sort === 'rank' ? 'rank' : 'alpha'} all={show === 'all'} />}
     </Page>
   );
 }
@@ -706,6 +725,195 @@ function StudentsTab({ grade, plan, q }: { grade?: number; plan?: number; q: str
       ) : (
         <div className="empty">No students match.</div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Graduation report
+// ---------------------------------------------------------------------------
+
+const OUTCOME: Record<GradOutcome, string> = {
+  next_grade: 'Next grade',
+  retain: 'Retain',
+  do_not_enroll: 'Do not enroll',
+  other_school: 'Other school',
+  not_set: 'Not set',
+};
+
+/** "12th grade", or the title alone when it says grade ("Grade 12"). */
+const gradeName = (title: string, word = 'grade') => (/grade/i.test(title) ? title : `${title} ${word}`);
+
+const gpa = (n: number | null) => (n === null ? '—' : n.toFixed(2));
+
+/** The 8th or 12th grade class: who graduates, GPA and class rank; prints as the official list. */
+function ReportTab({ grade, sort, all }: { grade?: number; sort: 'alpha' | 'rank'; all: boolean }) {
+  const [data, setData] = useState<GradReport | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setData(null);
+    setError('');
+    gradApi
+      .report(grade)
+      .then(setData)
+      .catch((e) => setError(errorText(e, 'Could not load the graduation report.')));
+  }, [grade]);
+
+  const go = (p: { grade?: number; sort?: string; show?: string }) =>
+    replaceRoute('/graduation/report', {
+      grade: p.grade ?? grade,
+      sort: ('sort' in p ? p.sort : sort) === 'rank' ? 'rank' : undefined,
+      show: ('show' in p ? p.show : all ? 'all' : undefined) || undefined,
+    });
+
+  const rows = useMemo(() => {
+    const list = (data?.students ?? []).filter((s) => all || s.graduating);
+    const alpha = (a: (typeof list)[number], b: (typeof list)[number]) => lastFirst(a).localeCompare(lastFirst(b));
+    return [...list].sort((a, b) =>
+      sort === 'rank' ? (a.rank ?? Infinity) - (b.rank ?? Infinity) || alpha(a, b) : alpha(a, b),
+    );
+  }, [data, sort, all]);
+
+  if (error) return <div className="notice err" style={{ marginTop: 12 }}>{error}</div>;
+  if (!data) return <div className="panel empty" style={{ marginTop: 12 }}>Loading…</div>;
+  if (!data.grade)
+    return (
+      <div className="panel empty" style={{ marginTop: 12 }}>
+        No 8th or 12th grade level found. The report looks for 8 or 12 in a grade level's short name or title (School &gt; Grade Levels).
+      </div>
+    );
+
+  const g = data.grade;
+  const promotion = g.kind === 'promotion';
+  const graduates = data.students.filter((s) => s.graduating).length;
+  const plans = data.plans ?? [];
+  const showReq = data.students.some((s) => s.planId !== null);
+  const planName = (id: number | null) => plans.find((p) => p.id === id)?.title ?? '';
+
+  return (
+    <div className="panel gr-report" style={{ marginTop: 12 }}>
+      <div className="gr-filters no-print">
+        <div className="select">
+          <select aria-label="Grade level" value={g.id} onChange={(e) => go({ grade: Number(e.target.value) })}>
+            {data.gradeLevels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {gradeName(l.title)}
+              </option>
+            ))}
+          </select>
+          <Icon name="dropdown" size={24} color="#424242" />
+        </div>
+        <div className="seg" role="group" aria-label="Order">
+          <button type="button" aria-pressed={sort === 'alpha'} onClick={() => go({ sort: 'alpha' })}>
+            Alphabetical
+          </button>
+          <button type="button" aria-pressed={sort === 'rank'} onClick={() => go({ sort: 'rank' })}>
+            Class rank
+          </button>
+        </div>
+        <div className="select">
+          <select aria-label="Students" value={all ? 'all' : ''} onChange={(e) => go({ show: e.target.value })}>
+            <option value="">Graduating students</option>
+            <option value="all">Whole class</option>
+          </select>
+          <Icon name="dropdown" size={24} color="#424242" />
+        </div>
+        <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => window.print()}>
+          Print
+        </button>
+      </div>
+
+      <div className="gr-report-head">
+        <div className="gr-report-school">
+          {data.title} · {data.yearTitle}
+        </div>
+        <h2>
+          {gradeName(g.title, 'Grade')} Graduation Report{sort === 'rank' ? ': Class Rank' : ''}
+        </h2>
+        <div className="muted">
+          {graduates} of {data.students.length} students graduating
+          {promotion ? ' (Rolling option: next grade)' : ' (Rolling option: do not enroll after this school year)'} · Class enrolled on{' '}
+          {mdy(data.asOf)}
+        </div>
+      </div>
+
+      {rows.length ? (
+        <table className="list gr-rep">
+          <thead>
+            <tr>
+              <th className="num" style={{ width: 40 }}>
+                #
+              </th>
+              <th>Student</th>
+              <th className="hide-sm">Student ID</th>
+              <th className="num">Class rank</th>
+              <th className="num">GPA</th>
+              <th className="num hide-sm">Unweighted</th>
+              <th className="num">Credits</th>
+              {showReq && <th className="hide-sm">Requirements</th>}
+              {all && <th>Next year</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s, i) => (
+              <tr key={s.studentId} className={all && !s.graduating ? 'gr-rep-not' : ''}>
+                <td className="num muted">{i + 1}</td>
+                <td>
+                  <a href={href(`/students/${s.studentId}/graduation`)}>{lastFirst(s)}</a>
+                </td>
+                <td className="hide-sm">{s.studentId}</td>
+                <td className="num">
+                  {s.rank !== null ? (
+                    <>
+                      {s.rank}
+                      <span className="muted"> of {data.classSize}</span>
+                    </>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
+                <td className="num">
+                  <b>{gpa(s.gpa)}</b>
+                </td>
+                <td className="num hide-sm">{gpa(s.unweightedGpa)}</td>
+                <td className="num">
+                  {cr(s.earned)}
+                  {s.inProgress > 0 && <span className="muted"> +{cr(s.inProgress)}</span>}
+                </td>
+                {showReq && (
+                  <td className="hide-sm" title={planName(s.planId)}>
+                    {s.planId !== null ? <GradStatusChip status={s.status} /> : <span className="muted">No plan</span>}
+                  </td>
+                )}
+                {all && (
+                  <td>
+                    {s.graduating ? <b>Graduating</b> : <span className="muted">Not graduating</span>}
+                    <div className="hint">{s.outcome === 'other_school' ? s.nextSchool || OUTCOME.other_school : OUTCOME[s.outcome]}</div>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="empty">
+          {all
+            ? `No students in ${gradeName(g.title)}.`
+            : `No student in ${gradeName(g.title)} is graduating yet: set their Rolling / Retention Options to "${promotion ? 'Next grade at current school' : 'Do not enroll after this school year'}" in their enrollment.`}
+        </div>
+      )}
+
+      <p className="hint gr-report-foot">
+        GPA: every posted grade through {data.yearTitle}, transfer grades included, weighted by credits attempted, on a {gpa(data.gpaScale ?? 4)} scale.
+        Class rank: weighted GPA of the courses that affect class rank, among the {data.classSize} students in {gradeName(g.title)} with one; ties share a rank.
+        Credits: earned{rows.some((s) => s.inProgress > 0) ? ', + in progress' : ''}.
+      </p>
+      <div className="gr-sign print-only">
+        <div>Principal</div>
+        <div>Registrar</div>
+        <div>Date</div>
+      </div>
     </div>
   );
 }

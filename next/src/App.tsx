@@ -646,6 +646,8 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
           grade={Number(route.query.get('grade')) || undefined}
           plan={Number(route.query.get('plan')) || undefined}
           q={route.query.get('q') ?? ''}
+          sort={route.query.get('sort') ?? undefined}
+          show={route.query.get('show') ?? undefined}
         />
       );
   else if (session.user.profile === 'admin' && page === 'on-track')
