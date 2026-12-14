@@ -161,6 +161,8 @@ function TeacherMcpInitialize( $params, $connector )
 			'Confirm the students, dates, periods and code with the user before adding, and report what you changed.';
 	}
 
+	$requests .= ' Staff departments and their leads: list_departments (read only, no teacher_id).';
+
 	return [
 		'protocolVersion' => $version,
 		'capabilities' => [ 'tools' => [ 'listChanged' => false ] ],

@@ -86,6 +86,7 @@ connector has more than one teacher, and optional when it has one.
 | `find_attendance_students` | Students enrolled today by name or ID, grade level | Office absences |
 | `get_student_attendance` | A student's daily state and period codes (office or teacher entry, reason), up to 62 days | Office absences |
 | `add_office_absences` | An office code for up to 1,000 students and 31 school days, all or some periods | Office absences |
+| `list_departments` | Staff departments and sub-departments with members and leads this school year (Next > Departments); one person's with `staff_id`. Read only; the owner must be an administrator allowed in Users > User Info or Scheduling > Courses | |
 
 Course request tools take no `teacher_id`. They follow the classic program's
 rules: one request per course per student (a duplicate is skipped and

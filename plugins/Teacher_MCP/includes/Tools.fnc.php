@@ -345,7 +345,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools();
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools();
 }
 
 /**
