@@ -103,9 +103,13 @@ where it has them:
   course with the same title, else the group whose code (10 characters) or title
   is their Credit Category. A course retaken without being repeatable (same
   rollover chain or same title) counts once: the attempt with the most credits,
-  earned first. Requirements fill in plan order from the credits still free: a
-  group requirement takes its groups' courses, a tag requirement courses with
-  one of its tags; the rest goes to Electives, else to the total only.
+  earned first. A group requirement takes its groups' courses, a tag
+  requirement courses with one of its tags, each credit serving one
+  requirement. Credits are spread to cover as many required credits as possible
+  (maximum flow): a course that fits two requirements goes where it is needed,
+  and one taken later can take its place so it fills another. Earned credits
+  first, then in progress; plan order only breaks ties. The rest goes to
+  Electives, else to the total only.
   Subrequirements count the requirement's credits from courses with one of
   their tags, each credit serving one subrequirement. Status follows the
   student's grade level through the plan's pace (final grade level, years,

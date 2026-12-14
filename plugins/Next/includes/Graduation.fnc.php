@@ -20,11 +20,15 @@
  *   the same title, else the group whose code or title is their Credit Category.
  * - Retaking a course that is not repeatable (same rollover chain, or same
  *   title): only the attempt with the most credits counts, earned credits first.
- * - Requirements fill in plan order, each from the credits still free: a group
- *   requirement takes courses of its groups, a tag requirement courses with one of
- *   its tags. Credits beyond a requirement, and credits no requirement took, go to
- *   Electives (if the plan has one), else count only toward the total. Subrequirements (by tag) are checked
- *   inside their requirement; one course's credits serve one subrequirement.
+ * - A group requirement takes courses of its groups, a tag requirement courses
+ *   with one of its tags; each credit serves one requirement. Credits are spread to
+ *   cover as many required credits as possible (_nextGradFlow()): a course that
+ *   fits two requirements goes where it is needed, and a course taken later can
+ *   take its place so it fills another. Earned credits first, then in progress;
+ *   plan order only breaks ties. Credits no requirement took go to Electives (if
+ *   the plan has one), else count only toward the total. Subrequirements (by tag)
+ *   are checked on their requirement's courses, its credits and those beyond it;
+ *   one course's credits serve one subrequirement.
  * - Status follows the student's grade level (the plan's pace): in the plan's
  *   final year, behind when a requirement stays short even if every current class
  *   is passed; before it, behind when credits earned and in progress stay under
@@ -1853,14 +1857,13 @@ function _nextGradAllocate( $plan, $courses, $grade_id = null )
 		return $results;
 	};
 
-	$results = [];
+	// Which free credits each requirement can take: courses of its groups, or with one of its tags.
+	$eligible = [];
 
 	foreach ( $plan['requirements'] as $index => $requirement )
 	{
 		if ( $index === $electives_index )
 		{
-			$results[ $index ] = null;
-
 			continue;
 		}
 
@@ -1868,47 +1871,102 @@ function _nextGradAllocate( $plan, $courses, $grade_id = null )
 
 		$tag_ids = issetVal( $requirement['tagIds'], [] );
 
-		// The free credits of the requirement's courses: of its groups, or with one of its tags.
-		$pieces = array_values( array_filter( $free, function( $piece ) use ( $courses, $requirement, $group_ids, $tag_ids )
+		$eligible[ $index ] = [];
+
+		foreach ( $free as $i => $piece )
 		{
-			$course = $courses[ $piece['i'] ];
+			$course = $courses[ $i ];
 
-			return $requirement['kind'] === 'tags' ?
-				(bool) array_intersect( $course['tagIds'], $tag_ids ) :
-				$course['groupId'] && in_array( $course['groupId'], $group_ids );
-		} ) );
-
-		$result = $fill( $pieces, $requirement['credits'] );
-
-		foreach ( $result['items'] as $i => $item )
-		{
-			$free[ $i ]['e'] -= issetVal( $item['e'], 0 );
-
-			$free[ $i ]['p'] -= issetVal( $item['p'], 0 );
-
-			if ( $free[ $i ]['e'] <= $epsilon && $free[ $i ]['p'] <= $epsilon )
+			if ( $requirement['kind'] === 'tags' ?
+				array_intersect( $course['tagIds'], $tag_ids ) :
+				$course['groupId'] && in_array( $course['groupId'], $group_ids ) )
 			{
-				unset( $free[ $i ] );
+				$eligible[ $index ][] = $i;
+			}
+		}
+	}
+
+	$flow = _nextGradFlow( $free, $eligible, $plan['requirements'], $electives_index );
+
+	// Credits no requirement or Electives took.
+	$left = [];
+
+	foreach ( $free as $i => $piece )
+	{
+		$left[ $i ] = [
+			'i' => $i,
+			'e' => max( 0, $piece['e'] - $flow['used'][ $i ]['e'] ),
+			'p' => max( 0, $piece['p'] - $flow['used'][ $i ]['p'] ),
+		];
+	}
+
+	$result_of = function( $index ) use ( $flow )
+	{
+		$result = [ 'earned' => 0, 'inProgress' => 0, 'items' => [] ];
+
+		foreach ( isset( $flow['items'][ $index ] ) ? $flow['items'][ $index ] : [] as $i => $item )
+		{
+			$result['earned'] += $item['e'];
+
+			$result['inProgress'] += $item['p'];
+
+			$result['items'][ $i ] = $item;
+		}
+
+		return $result;
+	};
+
+	// Beyond its requirements: what Electives took and what nothing took.
+	$overflow = [];
+
+	foreach ( $free as $i => $piece )
+	{
+		// isset(), not issetVal(): that one takes a reference and would add the missing entry.
+		$to_electives = isset( $flow['items'][ $electives_index ][ $i ] ) ? $flow['items'][ $electives_index ][ $i ] : [ 'e' => 0, 'p' => 0 ];
+
+		$piece = [ 'i' => $i, 'e' => $left[ $i ]['e'] + $to_electives['e'], 'p' => $left[ $i ]['p'] + $to_electives['p'] ];
+
+		if ( $piece['e'] > $epsilon || $piece['p'] > $epsilon )
+		{
+			$overflow[ $i ] = $piece;
+		}
+	}
+
+	$results = [];
+
+	foreach ( $plan['requirements'] as $index => $requirement )
+	{
+		if ( $index === $electives_index )
+		{
+			$results[ $index ] = [ 'result' => $result_of( $index ), 'subs' => $subs( $requirement, array_values( $overflow ) ) ];
+
+			continue;
+		}
+
+		$result = $result_of( $index );
+
+		// Subrequirements: the requirement's credits, and those of its courses beyond it.
+		$pieces = [];
+
+		foreach ( $eligible[ $index ] as $i )
+		{
+			$own = isset( $result['items'][ $i ] ) ? $result['items'][ $i ] : [ 'e' => 0, 'p' => 0 ];
+
+			$more = isset( $overflow[ $i ] ) ? $overflow[ $i ] : [ 'e' => 0, 'p' => 0 ];
+
+			if ( $own['e'] + $more['e'] > $epsilon || $own['p'] + $more['p'] > $epsilon )
+			{
+				$pieces[] = [ 'i' => $i, 'e' => $own['e'] + $more['e'], 'p' => $own['p'] + $more['p'] ];
 			}
 		}
 
 		$results[ $index ] = [ 'result' => $result, 'subs' => $subs( $requirement, $pieces ) ];
 	}
 
-	$overflow = array_values( $free );
-
-	$extra = $overflow;
-
-	if ( $electives_index !== null )
+	$extra = array_values( array_filter( $left, function( $piece ) use ( $epsilon )
 	{
-		$electives = $plan['requirements'][ $electives_index ];
-
-		$result = $fill( $overflow, $electives['credits'] );
-
-		$extra = $result['left'];
-
-		$results[ $electives_index ] = [ 'result' => $result, 'subs' => $subs( $electives, $overflow ) ];
-	}
+		return $piece['e'] > $epsilon || $piece['p'] > $epsilon;
+	} ) );
 
 	$requirements = [];
 
@@ -2028,4 +2086,177 @@ function _nextGradAllocate( $plan, $courses, $grade_id = null )
 		'requirements' => $requirements,
 		'extra' => $items( $extra_items ),
 	];
+}
+
+/**
+ * Spread a student's credits over a plan's requirements so they cover as much as
+ * possible (maximum flow): a course taken later can take a requirement's place
+ * so that an earlier course fills another one it alone can fill
+ *
+ * In four rounds, each keeping what the ones before covered: earned credits into
+ * the requirements, then credits in progress, then earned credits into Electives,
+ * then credits in progress. Among equal answers, plan order and course order win.
+ *
+ * @param array    $free            [ course index => { i, e, p } ] credits to give.
+ * @param array    $eligible        [ requirement index => course indexes ] (Electives left out).
+ * @param array    $requirements    Plan's requirements.
+ * @param int|null $electives_index Index of the Electives requirement.
+ *
+ * @return array { items: [ requirement index => [ course index => { e, p } ] ], used: [ course index => { e, p } ] }
+ */
+function _nextGradFlow( $free, $eligible, $requirements, $electives_index )
+{
+	$epsilon = 0.000001;
+
+	$to = [];
+
+	$cap = [];
+
+	$adj = [];
+
+	$add = function( $u, $v, $c ) use ( &$to, &$cap, &$adj )
+	{
+		$e = count( $to );
+
+		$to[ $e ] = $v;
+		$cap[ $e ] = (float) $c;
+		$adj[ $u ][] = $e;
+
+		$to[ $e + 1 ] = $u;
+		$cap[ $e + 1 ] = 0.0;
+		$adj[ $v ][] = $e + 1;
+
+		return $e;
+	};
+
+	// Edmonds-Karp: shortest augmenting paths, nodes visited in the order edges were added.
+	$augment = function() use ( &$to, &$cap, &$adj, $epsilon )
+	{
+		while ( true )
+		{
+			$parent = [ 'S' => -1 ];
+
+			$queue = [ 'S' ];
+
+			for ( $q = 0; $q < count( $queue ) && ! isset( $parent['T'] ); $q++ )
+			{
+				foreach ( issetVal( $adj[ $queue[ $q ] ], [] ) as $e )
+				{
+					if ( $cap[ $e ] > $epsilon && ! isset( $parent[ $to[ $e ] ] ) )
+					{
+						$parent[ $to[ $e ] ] = $e;
+
+						$queue[] = $to[ $e ];
+					}
+				}
+			}
+
+			if ( ! isset( $parent['T'] ) )
+			{
+				return;
+			}
+
+			$amount = INF;
+
+			for ( $v = 'T'; $v !== 'S'; $v = $to[ $parent[ $v ] ^ 1 ] )
+			{
+				$amount = min( $amount, $cap[ $parent[ $v ] ] );
+			}
+
+			for ( $v = 'T'; $v !== 'S'; $v = $to[ $parent[ $v ] ^ 1 ] )
+			{
+				$cap[ $parent[ $v ] ] -= $amount;
+
+				$cap[ $parent[ $v ] ^ 1 ] += $amount;
+			}
+		}
+	};
+
+	$big = 1000000.0;
+
+	// Links course => requirement: [ edge, requirement index, course index, e or p ].
+	$links = [];
+
+	foreach ( $requirements as $index => $requirement )
+	{
+		if ( $index !== $electives_index )
+		{
+			$add( 'R' . $index, 'T', $requirement['credits'] );
+		}
+	}
+
+	foreach ( [ 'e', 'p' ] as $kind )
+	{
+		foreach ( $free as $i => $piece )
+		{
+			if ( $piece[ $kind ] <= $epsilon )
+			{
+				continue;
+			}
+
+			$add( 'S', $kind . $i, $piece[ $kind ] );
+
+			foreach ( $requirements as $index => $requirement )
+			{
+				if ( $index !== $electives_index
+					&& in_array( $i, $eligible[ $index ], true ) )
+				{
+					$links[] = [ $add( $kind . $i, 'R' . $index, $big ), $index, $i, $kind ];
+				}
+			}
+		}
+
+		$augment();
+	}
+
+	if ( $electives_index !== null )
+	{
+		$add( 'R' . $electives_index, 'T', $requirements[ $electives_index ]['credits'] );
+
+		foreach ( [ 'e', 'p' ] as $kind )
+		{
+			foreach ( $free as $i => $piece )
+			{
+				if ( $piece[ $kind ] > $epsilon )
+				{
+					$links[] = [ $add( $kind . $i, 'R' . $electives_index, $big ), $electives_index, $i, $kind ];
+				}
+			}
+
+			$augment();
+		}
+	}
+
+	$items = [];
+
+	$used = [];
+
+	foreach ( $free as $i => $piece )
+	{
+		$used[ $i ] = [ 'e' => 0, 'p' => 0 ];
+	}
+
+	foreach ( $links as $link )
+	{
+		list( $e, $index, $i, $kind ) = $link;
+
+		// Flow on the link: the capacity of its reverse edge.
+		$amount = $cap[ $e ^ 1 ];
+
+		if ( $amount <= $epsilon )
+		{
+			continue;
+		}
+
+		if ( ! isset( $items[ $index ][ $i ] ) )
+		{
+			$items[ $index ][ $i ] = [ 'e' => 0, 'p' => 0 ];
+		}
+
+		$items[ $index ][ $i ][ $kind ] += $amount;
+
+		$used[ $i ][ $kind ] += $amount;
+	}
+
+	return [ 'items' => $items, 'used' => $used ];
 }

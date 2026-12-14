@@ -1060,8 +1060,9 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
             <Icon name="chevL" size={18} /> Graduation
           </a>
           <p className="muted">
-            Requirements fill in this order, each from the credits no requirement above took: a credit group requirement takes its groups' courses, a tag requirement
-            courses with one of its tags. Whatever is left goes to Electives.
+            A credit group requirement takes its groups' courses, a tag requirement courses with one of its tags. Each credit serves one requirement: a course that
+            fits several goes where it covers the most, moving to make room for courses taken later. The order below only breaks ties. Whatever is left goes to
+            Electives.
             Subrequirements look at the requirement's courses that have one of their tags; one course's credits serve one subrequirement.
             {students > 0 && ` ${students} student${students > 1 ? 's follow' : ' follows'} this plan: changes apply to them at once.`}
           </p>
