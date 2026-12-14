@@ -34,10 +34,12 @@ function NextAdminStudentsAllowed()
  * @param string $query    Search text (raw).
  * @param int    $grade_id Grade level ID, 0 for all.
  * @param bool   $inactive Include students not enrolled on the (sim) date.
+ * @param array  $extra    { where: SQL added to the WHERE (on students s), columns: students
+ *                         columns to return in each student's "custom" (CUSTOM_ID) }.
  *
  * @return array
  */
-function NextAdminStudentSearch( $query, $grade_id, $inactive )
+function NextAdminStudentSearch( $query, $grade_id, $inactive, $extra = [] )
 {
 	NextAdminStudentsAllowed();
 
@@ -82,7 +84,12 @@ function NextAdminStudentSearch( $query, $grade_id, $inactive )
 				AND e.SCHOOL_ID='" . UserSchool() . "'
 				ORDER BY e.START_DATE IS NULL,e.START_DATE DESC,e.ID DESC
 				LIMIT 1)
-		WHERE TRUE" . $where;
+		WHERE TRUE" . $where . issetVal( $extra['where'], '' );
+
+	$columns = array_values( array_filter( (array) issetVal( $extra['columns'], [] ), function( $column )
+	{
+		return (bool) preg_match( '/^CUSTOM_\d+$/', $column );
+	} ) );
 
 	$total = (int) DBGetOne( "SELECT COUNT(1) " . $from );
 
@@ -90,7 +97,8 @@ function NextAdminStudentSearch( $query, $grade_id, $inactive )
 		ssm.START_DATE,ssm.END_DATE,
 		CASE WHEN " . $active_sql . " THEN 'Y' ELSE NULL END AS ACTIVE,
 		(SELECT SHORT_NAME FROM school_gradelevels WHERE ID=ssm.GRADE_ID) AS GRADE_SHORT,
-		(SELECT SORT_ORDER FROM school_gradelevels WHERE ID=ssm.GRADE_ID) AS GRADE_SORT
+		(SELECT SORT_ORDER FROM school_gradelevels WHERE ID=ssm.GRADE_ID) AS GRADE_SORT" .
+		( $columns ? ',s.' . implode( ',s.', $columns ) : '' ) . "
 		" . $from . "
 		ORDER BY LOWER(s.LAST_NAME),LOWER(s.FIRST_NAME),s.STUDENT_ID
 		LIMIT " . $limit );
@@ -107,9 +115,16 @@ function NextAdminStudentSearch( $query, $grade_id, $inactive )
 		{
 			return [ 'id' => (int) $grade['ID'], 'title' => $grade['TITLE'], 'shortName' => $grade['SHORT_NAME'] ];
 		}, (array) $grades_RET ) ),
-		'students' => array_values( array_map( function( $student )
+		'students' => array_values( array_map( function( $student ) use ( $columns )
 		{
-			return [
+			$custom = [];
+
+			foreach ( $columns as $column )
+			{
+				$custom[ $column ] = $student[ $column ];
+			}
+
+			return ( $columns ? [ 'custom' => $custom ] : [] ) + [
 				'studentId' => (int) $student['STUDENT_ID'],
 				'firstName' => $student['FIRST_NAME'],
 				'middleName' => (string) $student['MIDDLE_NAME'],
@@ -315,6 +330,47 @@ function _nextAdminFieldValue( $field, $value )
 }
 
 /**
+ * Values of the school's own fields of an address or a contact (Students > Address
+ * Fields, Contact Fields), as Student Info shows them
+ *
+ * @param string $table address_fields or people_fields.
+ * @param array  $row   address or people row (with its CUSTOM_ID columns).
+ *
+ * @return array [ { id, title, category, type, value } ]
+ */
+function NextRecordFields( $table, $row )
+{
+	static $fields = [];
+
+	if ( ! isset( $fields[ $table ] ) )
+	{
+		$categories = $table === 'address_fields' ? 'address_field_categories' : 'people_field_categories';
+
+		$fields[ $table ] = (array) DBGet( "SELECT f.ID,f.TYPE,f.TITLE,f.SELECT_OPTIONS,c.TITLE AS CATEGORY_TITLE
+			FROM " . $table . " f
+			LEFT JOIN " . $categories . " c ON c.ID=f.CATEGORY_ID
+			ORDER BY c.SORT_ORDER IS NULL,c.SORT_ORDER,c.ID,f.SORT_ORDER IS NULL,f.SORT_ORDER,f.TITLE" );
+	}
+
+	$values = [];
+
+	foreach ( $fields[ $table ] as $field )
+	{
+		$column = 'CUSTOM_' . (int) $field['ID'];
+
+		$values[] = [
+			'id' => (int) $field['ID'],
+			'title' => ParseMLField( $field['TITLE'] ),
+			'category' => ParseMLField( (string) $field['CATEGORY_TITLE'] ),
+			'type' => $field['TYPE'],
+			'value' => _nextAdminFieldValue( $field, isset( $row[ $column ] ) ? $row[ $column ] : null ),
+		];
+	}
+
+	return $values;
+}
+
+/**
  * Student's addresses
  *
  * @param int $student_id Student ID.
@@ -323,8 +379,7 @@ function _nextAdminFieldValue( $field, $value )
  */
 function _nextAdminStudentAddresses( $student_id )
 {
-	$addresses_RET = DBGet( "SELECT a.ADDRESS_ID,a.ADDRESS,a.CITY,a.STATE,a.ZIPCODE,a.PHONE,
-		a.MAIL_ADDRESS,a.MAIL_CITY,a.MAIL_STATE,a.MAIL_ZIPCODE,
+	$addresses_RET = DBGet( "SELECT a.*,
 		sja.RESIDENCE,sja.MAILING,sja.BUS_PICKUP,sja.BUS_DROPOFF
 		FROM students_join_address sja
 		JOIN address a ON a.ADDRESS_ID=sja.ADDRESS_ID
@@ -352,6 +407,8 @@ function _nextAdminStudentAddresses( $student_id )
 			'mailingAddress' => $address['MAILING'] === 'Y',
 			'busPickup' => $address['BUS_PICKUP'] === 'Y',
 			'busDropoff' => $address['BUS_DROPOFF'] === 'Y',
+			// Address Fields (Students > Address Fields).
+			'fields' => NextRecordFields( 'address_fields', $address ),
 		];
 	}, (array) $addresses_RET ) );
 }

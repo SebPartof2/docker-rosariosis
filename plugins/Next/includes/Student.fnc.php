@@ -309,7 +309,7 @@ function NextAsTeacher( $teacher_id, $course_period_id, $callback )
  */
 function _nextStudentContacts( $student_id )
 {
-	$people_RET = DBGet( "SELECT p.PERSON_ID,p.FIRST_NAME,p.LAST_NAME,sjp.STUDENT_RELATION,sjp.CUSTODY,sjp.EMERGENCY,
+	$people_RET = DBGet( "SELECT p.*,sjp.STUDENT_RELATION,sjp.CUSTODY,sjp.EMERGENCY,
 		a.PHONE AS ADDRESS_PHONE
 		FROM students_join_people sjp
 		JOIN people p ON p.PERSON_ID=sjp.PERSON_ID
@@ -336,6 +336,8 @@ function _nextStudentContacts( $student_id )
 			{
 				return [ 'title' => $detail['TITLE'], 'value' => $detail['VALUE'] ];
 			}, (array) $details ) ),
+			// Contact Fields (Students > Contact Fields), when this file runs with AdminStudents.
+			'fields' => function_exists( 'NextRecordFields' ) ? NextRecordFields( 'people_fields', $person ) : [],
 		];
 	}
 

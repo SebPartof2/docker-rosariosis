@@ -147,9 +147,10 @@ function TeacherMcpInitialize( $params, $connector )
 
 	if ( $connector['CAN_STUDENTS'] === 'Y' )
 	{
-		$requests .= ' Student profiles and grades: search_students, get_student_profile, get_student_grades and ' .
+		$requests .= ' Student profiles and grades: search_students, list_student_fields, get_student_profile, get_student_grades and ' .
 			'get_student_course_grades, get_student_graduation and list_graduation_students cover every student of the school (not only a teacher\'s), ' .
-			'run as the administrator who made this connection, with no teacher_id.';
+			'run as the administrator who made this connection, with no teacher_id. ' .
+			'The school\'s custom student fields: list_student_fields, then search_students with field_filters and fields.';
 	}
 
 	if ( $connector['CAN_OFFICE_ATTENDANCE'] === 'Y' )

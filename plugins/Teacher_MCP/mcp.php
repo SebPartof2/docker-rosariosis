@@ -12,7 +12,7 @@
  * @package Teacher MCP plugin
  */
 
-define( 'TEACHER_MCP_VERSION', '1.2' );
+define( 'TEACHER_MCP_VERSION', '1.3' );
 
 ini_set( 'display_errors', '0' );
 
