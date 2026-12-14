@@ -604,12 +604,15 @@ function TeacherMcpToolAddOfficeAbsences( $args )
 		throw new TeacherMcpToolError( 'No period of the school takes attendance.' );
 	}
 
-	$reason = trim( (string) issetVal( $args['reason'], '' ) );
+	$reason = trim( strip_tags( (string) issetVal( $args['reason'], '' ) ) );
 
 	if ( mb_strlen( $reason ) > 100 )
 	{
 		throw new TeacherMcpToolError( 'reason is longer than 100 characters.' );
 	}
+
+	// DBInsert(), DBUpdate() and UpdateAttendanceDaily() take escaped values, as $_REQUEST is.
+	$reason_sql = DBEscapeString( $reason );
 
 	// Students of the school this year (Add Absences' security fix #376).
 	$enrolled = array_map( 'intval', array_column( (array) DBGet( "SELECT DISTINCT STUDENT_ID
@@ -677,7 +680,7 @@ function TeacherMcpToolAddOfficeAbsences( $args )
 							'MARKING_PERIOD_ID' => (int) $current_mp,
 							'COURSE_PERIOD_ID' => (int) $course_period_id,
 							'ATTENDANCE_CODE' => $code_id,
-							'ATTENDANCE_REASON' => $reason,
+							'ATTENDANCE_REASON' => $reason_sql,
 							'ADMIN' => 'Y',
 						]
 					);
@@ -688,7 +691,7 @@ function TeacherMcpToolAddOfficeAbsences( $args )
 						'attendance_period',
 						[
 							'ATTENDANCE_CODE' => $code_id,
-							'ATTENDANCE_REASON' => $reason,
+							'ATTENDANCE_REASON' => $reason_sql,
 							'ADMIN' => 'Y',
 							'COURSE_PERIOD_ID' => (int) $course_period_id,
 						],
@@ -705,7 +708,7 @@ function TeacherMcpToolAddOfficeAbsences( $args )
 				$records++;
 			}
 
-			UpdateAttendanceDaily( $student_id, $date, ( $reason !== '' ? $reason : false ) );
+			UpdateAttendanceDaily( $student_id, $date, ( $reason !== '' ? $reason_sql : false ) );
 		}
 	}
 
