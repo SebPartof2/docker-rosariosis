@@ -6,12 +6,11 @@ import { NewSectionDialog } from '../components/NewSectionDialog';
 import { SubjectIcon } from '../components/SubjectIcon';
 import { lastFirst, mdy, meetingDays } from '../format';
 import { Icon } from '../icons';
+import { subjectColor } from '../components/SubjectIcon';
 import { navigate } from '../router';
 
 type Rows = 'teachers' | 'rooms' | 'courses';
 
-const SUBJECT_COLORS = ['#3F7CC4', '#2E9C8F', '#C0582E', '#7E57C2', '#5B8C2A', '#B8860B', '#AD3B6B', '#3A6E8F', '#6D6D6D', '#00838F'];
-const subjectColor = (id: number) => SUBJECT_COLORS[id % SUBJECT_COLORS.length];
 
 const EVERY_DAY = 'MTWHF';
 /** "TH" -> "TTh", "MWF" -> "MWF": compact days for a grid cell. */

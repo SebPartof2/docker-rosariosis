@@ -3,6 +3,7 @@ import { api, ApiError, type MasterSchedule, type MsSection, type SectionOptions
 import { meetingDays } from '../format';
 import { Icon } from '../icons';
 import { daysOverlap, effectiveRule, teacherLabel } from '../planChecks';
+import { CoursePicker } from './CoursePicker';
 import { Dialog } from './Dialog';
 
 const EVERY_DAY = 'MTWHF';
@@ -105,12 +106,28 @@ export function NewSectionDialog({
   }
 
   const sectionsOfCourse = year?.filter((s) => s.courseId === courseId).length ?? 0;
+  const sectionsNow = useMemo(() => {
+    const n = new Map<number, number>();
+    (year ?? []).forEach((s) => n.set(s.courseId, (n.get(s.courseId) ?? 0) + 1));
+    return n;
+  }, [year]);
+  const unserved = useMemo(
+    () =>
+      year
+        ? (opts?.courses ?? [])
+            .filter((c) => c.requests > 0 && !sectionsNow.has(c.courseId))
+            .sort((a, b) => b.requests - a.requests)
+            .slice(0, 8)
+            .map((c) => c.courseId)
+        : [],
+    [opts, year, sectionsNow],
+  );
 
   return (
     <Dialog
       title="New section"
       onClose={onClose}
-      width={560}
+      width={640}
       footer={
         <>
           <span className="grow ferr">{error}</span>
@@ -129,24 +146,18 @@ export function NewSectionDialog({
         <form id="newsec" className="form" onSubmit={create}>
           <div className="field full">
             <label htmlFor="nsc">Course</label>
-            <div className="select">
-              <select id="nsc" value={courseId} onChange={(e) => setCourseId(Number(e.target.value))}>
-                <option value={0}>Choose a course</option>
-                {subjects.map((sub) => {
-                  const list = opts.courses.filter((c) => c.subjectId === sub.subjectId);
-                  return list.length ? (
-                    <optgroup key={sub.subjectId} label={sub.title}>
-                      {list.map((c) => (
-                        <option key={c.courseId} value={c.courseId}>
-                          {c.title}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null;
-                })}
-              </select>
-              <Icon name="dropdown" size={24} color="#424242" />
-            </div>
+            <CoursePicker
+              id="nsc"
+              courses={opts.courses}
+              subjects={subjects}
+              value={courseId}
+              onChange={setCourseId}
+              meta={(c) => {
+                const n = sectionsNow.get(c.courseId) ?? 0;
+                return c.requests || n ? `${c.requests} req. · ${n} section${n === 1 ? '' : 's'}` : null;
+              }}
+              spotlight={{ title: 'Requested, no section yet', courseIds: unserved }}
+            />
             {course && (
               <span className="hint">
                 {sectionsOfCourse} section{sectionsOfCourse === 1 ? '' : 's'} now · {course.requests} request{course.requests === 1 ? '' : 's'}

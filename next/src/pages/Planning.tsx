@@ -18,7 +18,8 @@ import {
 } from '../api';
 import { Page } from '../App';
 import { Dialog } from '../components/Dialog';
-import { SubjectIcon } from '../components/SubjectIcon';
+import { CoursePicker } from '../components/CoursePicker';
+import { SubjectIcon, subjectColor } from '../components/SubjectIcon';
 import { mdy, meetingDays, schoolYear } from '../format';
 import { Icon } from '../icons';
 import {
@@ -38,8 +39,6 @@ import { href, navigate, replaceRoute } from '../router';
 const AREA = 'Scheduling';
 const LOCK_IDLE_MS = 15 * 60 * 1000;
 
-const SUBJECT_COLORS = ['#3F7CC4', '#2E9C8F', '#C0582E', '#7E57C2', '#5B8C2A', '#B8860B', '#AD3B6B', '#3A6E8F', '#6D6D6D', '#00838F'];
-export const subjectColor = (id: number) => SUBJECT_COLORS[id % SUBJECT_COLORS.length];
 
 /** "2026-12-13 08:24:31.9" -> "12/13/2026 8:24 AM". */
 export function stamp(ts: string | null | undefined): string {
@@ -1377,30 +1376,6 @@ function TeacherSelect({ teachers, value, onChange, disabled, id }: { teachers: 
   );
 }
 
-function CourseSelect({ courses, subjects, value, onChange, id }: { courses: PlanCourse[]; subjects: { subjectId: number; title: string }[]; value: number; onChange: (v: number) => void; id?: string }) {
-  return (
-    <div className="select">
-      <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-        <option value={0}>Choose a course</option>
-        {subjects.map((sub) => {
-          const list = courses.filter((c) => c.subjectId === sub.subjectId);
-          return list.length ? (
-            <optgroup key={sub.subjectId} label={sub.title}>
-              {list.map((c) => (
-                <option key={c.courseId} value={c.courseId}>
-                  {c.title}
-                  {c.requests ? ` (${c.requests} requests)` : ''}
-                </option>
-              ))}
-            </optgroup>
-          ) : null;
-        })}
-      </select>
-      <Icon name="dropdown" size={24} color="#424242" />
-    </div>
-  );
-}
-
 // Checks view --------------------------------------------------------------------
 
 function PlanChecks({ blockers, warnings, onShow }: { blockers: Issue[]; warnings: Issue[]; onShow: (ids: number[]) => void }) {
@@ -1531,7 +1506,14 @@ function SectionDialog({
           <div className="field full">
             <label htmlFor="psc">Course</label>
             {editable ? (
-              <CourseSelect id="psc" courses={data.courses} subjects={data.subjects} value={s.courseId} onChange={(courseId) => courseId && onChange([{ op: 'update', sectionId: s.id, courseId }], `Change course of ${name}`)} />
+              <CoursePicker
+                id="psc"
+                courses={data.courses}
+                subjects={data.subjects}
+                value={s.courseId}
+                meta={(x) => (x.requests ? `${x.requests} req.` : null)}
+                onChange={(courseId) => courseId !== s.courseId && onChange([{ op: 'update', sectionId: s.id, courseId }], `Change course of ${name}`)}
+              />
             ) : (
               <span>{name}</span>
             )}
@@ -1623,6 +1605,22 @@ function AddSectionsDialog({
   const c = data.courses.find((x) => x.courseId === courseId);
   const planned = sections.filter((s) => s.courseId === courseId).length;
   const suggest = c && c.settings.seats && c.requests ? Math.max(0, Math.ceil(c.requests / c.settings.seats) - planned) : 0;
+  const plannedOf = useMemo(() => {
+    const n = new Map<number, number>();
+    sections.forEach((x) => !x.deleted && n.set(x.courseId, (n.get(x.courseId) ?? 0) + 1));
+    return n;
+  }, [sections]);
+  // Requested courses whose planned seats fall short, most students waiting first.
+  const short = useMemo(
+    () =>
+      data.courses
+        .map((x) => ({ x, waiting: x.requests - (x.settings.seats ?? Infinity) * (plannedOf.get(x.courseId) ?? 0) }))
+        .filter((r) => r.x.requests > 0 && r.waiting > 0)
+        .sort((a, b) => b.waiting - a.waiting)
+        .slice(0, 8)
+        .map((r) => r.x.courseId),
+    [data.courses, plannedOf],
+  );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1636,7 +1634,7 @@ function AddSectionsDialog({
     <Dialog
       title="Add sections"
       onClose={onClose}
-      width={520}
+      width={640}
       footer={
         <>
           <span className="grow" />
@@ -1652,7 +1650,18 @@ function AddSectionsDialog({
       <form id="pladd" className="form" onSubmit={submit}>
         <div className="field full">
           <label htmlFor="pac">Course</label>
-          <CourseSelect id="pac" courses={data.courses} subjects={data.subjects} value={courseId} onChange={setCourseId} />
+          <CoursePicker
+            id="pac"
+            courses={data.courses}
+            subjects={data.subjects}
+            value={courseId}
+            onChange={setCourseId}
+            meta={(x) => {
+              const n = plannedOf.get(x.courseId) ?? 0;
+              return x.requests || n ? `${x.requests} req. · ${n} planned` : null;
+            }}
+            spotlight={{ title: 'Needs sections', hint: 'requests over planned seats', courseIds: short }}
+          />
           {c && (
             <span className="hint">
               {c.requests} request{c.requests === 1 ? '' : 's'} · {planned} planned

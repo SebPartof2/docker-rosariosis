@@ -87,3 +87,8 @@ export function SubjectIcon({ courseTitle, subject, size = 18 }: { courseTitle: 
   const I = subjectIcon(courseTitle, subject);
   return <I size={size} strokeWidth={1.8} aria-hidden="true" focusable="false" />;
 }
+
+const SUBJECT_COLORS = ['#3F7CC4', '#2E9C8F', '#C0582E', '#7E57C2', '#5B8C2A', '#B8860B', '#AD3B6B', '#3A6E8F', '#6D6D6D', '#00838F'];
+
+/** A subject's color, the same everywhere (schedule chips, tiles, course picker). */
+export const subjectColor = (id: number) => SUBJECT_COLORS[id % SUBJECT_COLORS.length];
