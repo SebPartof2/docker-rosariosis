@@ -26,7 +26,7 @@ ENV DBTYPE=postgresql \
     PGPORT=5432 \
     ROSARIOSIS_YEAR=2026 \
     ROSARIOSIS_LANG='en_US' \
-    ROSARIOSIS_TIMEZONE='America/Anchorage'
+    ROSARIOSIS_TIMEZONE='America/Chicago'
 
 # Install postgresql-client, sendmail, nano editor, locales, patch (core patches below)
 RUN apt-get update && \

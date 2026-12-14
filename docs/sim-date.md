@@ -141,7 +141,7 @@ Service > Daily Menus) are drawn by PHP and use `DBDate()`.
 
 ### Time zone
 
-`America/Anchorage`, the in-world location, used when the real date is the
+`America/Chicago`, the in-world location, used when the real date is the
 fallback. It is set in three places:
 
 - `ROSARIOSIS_TIMEZONE` env var (Dockerfile, docker-compose.yml)

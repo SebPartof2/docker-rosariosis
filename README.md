@@ -92,7 +92,11 @@ This optional environment variable can be used to define a different port for th
 
 This optional environment variable can be used to define the default school year in RosarioSIS settings.
 
-Only change after Rollover.
+Only change after Rollover. With Dokploy, set it in the Environment tab: docker-compose.yml reads it from there (default 2026), then redeploy. Users sign out and back in to switch.
+
+### ROSARIOSIS_TIMEZONE
+
+This optional environment variable sets the time zone of PHP and of the PostgreSQL session (default `America/Chicago`). docker-compose.yml reads it from the Environment tab too.
 
 ### ROSARIOSIS_ADMIN_EMAIL
 

@@ -103,7 +103,7 @@ $RosarioLocales = array( getenv( 'ROSARIOSIS_LANG' ).'.utf8' );
  *
  * @link https://www.php.net/manual/en/timezones.php
  */
-$Timezone = getenv( 'ROSARIOSIS_TIMEZONE' ) ? getenv( 'ROSARIOSIS_TIMEZONE' ) : 'America/Anchorage';
+$Timezone = getenv( 'ROSARIOSIS_TIMEZONE' ) ? getenv( 'ROSARIOSIS_TIMEZONE' ) : 'America/Chicago';
 
 
 /**

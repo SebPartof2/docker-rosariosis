@@ -39,7 +39,7 @@ services:
       PGPASSWORD: rosariopwd
       PGDATABASE: rosariosis
       ROSARIOSIS_YEAR: 2026
-      ROSARIOSIS_TIMEZONE: America/Anchorage
+      ROSARIOSIS_TIMEZONE: America/Chicago
 
 volumes:
   db:

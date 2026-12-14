@@ -40,9 +40,12 @@ services:
       PGUSER: rosario
       PGPASSWORD: rosariopwd
       PGDATABASE: rosariosis
-      ROSARIOSIS_YEAR: 2026
+      # Default school year: set ROSARIOSIS_YEAR in Dokploy's Environment tab
+      # (change it only after Rollover). Read by Compose from .env; the
+      # :- default also covers an empty value.
+      ROSARIOSIS_YEAR: ${ROSARIOSIS_YEAR:-2026}
       # In-world location: PHP & PostgreSQL session time zone.
-      ROSARIOSIS_TIMEZONE: America/Anchorage
+      ROSARIOSIS_TIMEZONE: ${ROSARIOSIS_TIMEZONE:-America/Chicago}
       # ROSARIO_REST_API_SECRET & CLERK_*: from env_file above.
       # REST secret: generate with openssl rand -hex 32.
 #      ROSARIOSIS_LANG: 'es_ES'

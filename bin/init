@@ -38,7 +38,7 @@ if grep -q '\$Timezone' /var/www/html/config.inc.php; then
 else
     echo "Adding time zone to config.inc.php"
     sed -i -e 's/^[[:space:]]*?>[[:space:]]*$//' /var/www/html/config.inc.php
-    printf "\n\$Timezone = getenv( 'ROSARIOSIS_TIMEZONE' ) ? getenv( 'ROSARIOSIS_TIMEZONE' ) : 'America/Anchorage';\n" \
+    printf "\n\$Timezone = getenv( 'ROSARIOSIS_TIMEZONE' ) ? getenv( 'ROSARIOSIS_TIMEZONE' ) : 'America/Chicago';\n" \
         >> /var/www/html/config.inc.php
 fi
 
