@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
+import { api, ApiError, classicUrl, setAppMode, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
 import { honorific, mdy, schoolYear } from './format';
 import { Icon } from './icons';
 import { confirmLeave, href, setUnsaved, useRoute } from './router';
@@ -13,6 +13,7 @@ import { ConnectorsPage } from './pages/Connectors';
 import { StudentProfilePage, StudentSearchPage } from './pages/Students';
 import { OnTrackPage } from './pages/OnTrack';
 import { PlanEditorPage, PlanLoadPage, PlansPage } from './pages/Planning';
+import { DepartmentsPage } from './pages/Departments';
 import { TeacherRulesPage } from './pages/TeacherRules';
 import { GradPlanEditorPage, GraduationPage } from './pages/Graduation';
 import { Avatar } from './components/StudentCard';
@@ -40,6 +41,7 @@ export function App() {
     try {
       const session = await api.session();
       setCsrfToken(session.csrfToken);
+      setAppMode(session.mode);
       setState({ kind: 'ready', session });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setState({ kind: 'signedOut' });
@@ -222,6 +224,7 @@ function FirstLogin({ session, step, onDone, onSignedOut }: { session: Session; 
     try {
       const next = await api.firstLogin(password);
       setCsrfToken(next.csrfToken);
+      setAppMode(next.mode);
       onDone(next);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : '';
@@ -501,6 +504,7 @@ const ADMIN_NAV = [
   { page: 'students', title: 'Students' },
   { page: 'on-track', title: 'On Track' },
   { page: 'planning', title: 'Section Planning' },
+  { page: 'departments', title: 'Departments' },
   { page: 'graduation', title: 'Graduation' },
 ] as const;
 
@@ -619,6 +623,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         inactive={route.query.get('inactive') === '1'}
       />
     );
+  else if (session.user.profile === 'admin' && page === 'departments') content = <DepartmentsPage />;
   else if (session.user.profile === 'admin' && page === 'planning')
     content =
       id === 'requirements' ? (

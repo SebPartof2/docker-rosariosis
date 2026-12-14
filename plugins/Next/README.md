@@ -74,6 +74,16 @@ where it has them:
   15 minutes without activity or on leaving, and another admin can take it over.
   Checks run in the app (`next/src/planChecks.ts`); the server repeats the
   blockers (no teacher, no period, Course Express problems) before a load.
+- Departments (admin; view: Users > User Info or Scheduling > Courses, edit:
+  edit rights to Users > User Info): departments of the school with one level of
+  sub-departments, members and leads per school year (staff IDs change at
+  Rollover; an empty year is filled from last year's through `ROLLOVER_ID`).
+  Tables `next_departments` and `next_department_staff` (`departments.sql`) are
+  created on first use. Teacher lists of Section Planning and the Master
+  Schedule carry each teacher's `departments`, shown next to their name.
+- Mode and theme: `NEXT_MODE` (`school` or `sports`, `includes/Sports.fnc.php`)
+  is answered as `mode` by `action=session`. `theme.php` sets the color theme
+  (`NEXT_THEME`, blue by default in sports mode) before the app loads.
   Loading (one transaction): plan and live sections are matched by course and
   term (same teacher and period, then teacher, then period, then any). Matched
   sections are updated in place, so their students stay (`CoursePeriodUpdateTeacher()`

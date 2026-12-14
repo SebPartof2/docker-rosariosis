@@ -98,6 +98,14 @@ Only change after Rollover. With Dokploy, set it in the Environment tab: docker-
 
 This optional environment variable sets the time zone of PHP and of the PostgreSQL session (default `America/Chicago`). docker-compose.yml reads it from the Environment tab too.
 
+### NEXT_MODE
+
+This optional environment variable sets the mode of the Next portal: `school` (default) or `sports`, for a sports school's own instance. In sports mode the theme is blue unless `NEXT_THEME` says otherwise.
+
+### NEXT_THEME
+
+This optional environment variable sets the color theme of the Next portal: `maroon` or `blue`. When it is empty, the theme is blue in sports mode and maroon otherwise. It changes the header bar on every page, sign-in included. Set it in Dokploy's Environment tab and redeploy; no rebuild is needed.
+
 ### ROSARIOSIS_ADMIN_EMAIL
 
 This optional environment variable can be used to define an email address where to send error and new administrator notifications.

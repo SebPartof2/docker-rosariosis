@@ -65,6 +65,12 @@
  * GET  api.php?action=grad-audit&id=ID[&plan=ID]
  * GET  api.php?action=grad-report[&grade=ID]    8th or 12th grade class: who graduates, GPA, class rank
  *
+ * Admins, staff departments (shown in Section Planning and the Master Schedule):
+ * GET  api.php?action=departments
+ * POST api.php?action=department-save   { id?, parentId?, title }   Create or rename
+ * POST api.php?action=department-delete { id }
+ * POST api.php?action=department-member { departmentId, staffId, member, lead }
+ *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
  *
@@ -77,6 +83,8 @@
 ini_set( 'display_errors', '0' );
 
 require_once __DIR__ . '/includes/Api.fnc.php';
+require_once __DIR__ . '/includes/Sports.fnc.php';
+require_once __DIR__ . '/includes/Departments.fnc.php';
 
 /**
  * No RosarioSIS session cookie: answer before session_start().
@@ -151,7 +159,8 @@ require_once __DIR__ . '/includes/FirstLogin.fnc.php';
 $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-profile', 'student-grades', 'student-course', 'on-track',
 	'plans', 'plan-create', 'plan-rename', 'plan-delete', 'plan', 'plan-lock', 'plan-heartbeat', 'plan-unlock', 'plan-sections',
 	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
-	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report' ];
+	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report',
+	'departments', 'department-save', 'department-delete', 'department-member' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -427,6 +436,21 @@ switch ( $method . ' ' . $action )
 			case 'POST teacher-rules': NextApiSend( 200, NextTeacherRulesSave( NextApiJsonBody() ) );
 			case 'GET section-options': NextApiSend( 200, NextSectionOptions() );
 			case 'POST section-create': NextApiSend( 200, NextSectionCreate( NextApiJsonBody() ) );
+		}
+
+	case 'GET departments':
+	case 'POST department-save':
+	case 'POST department-delete':
+	case 'POST department-member':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+
+		switch ( $method . ' ' . $action )
+		{
+			case 'GET departments': NextApiSend( 200, NextDepartmentsPage() );
+			case 'POST department-save': NextApiSend( 200, NextDepartmentSave( NextApiJsonBody() ) );
+			case 'POST department-delete': NextApiSend( 200, NextDepartmentDelete( NextApiJsonBody() ) );
+			case 'POST department-member': NextApiSend( 200, NextDepartmentMember( NextApiJsonBody() ) );
 		}
 
 	case 'GET grad-setup':

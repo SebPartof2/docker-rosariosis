@@ -364,6 +364,8 @@ function NextApiSession()
 		'firstLogin' => function_exists( 'NextFirstLoginPending' ) ? NextFirstLoginPending() : null,
 		// Claude connectors page: the Teacher_MCP plugin is activated.
 		'mcp' => ! empty( $GLOBALS['RosarioPlugins']['Teacher_MCP'] ),
+		// NEXT_MODE environment variable: school or sports (Sports.fnc.php).
+		'mode' => function_exists( 'NextMode' ) ? NextMode() : 'school',
 	];
 }
 

@@ -46,6 +46,10 @@ services:
       ROSARIOSIS_YEAR: ${ROSARIOSIS_YEAR:-2026}
       # In-world location: PHP & PostgreSQL session time zone.
       ROSARIOSIS_TIMEZONE: ${ROSARIOSIS_TIMEZONE:-America/Chicago}
+      # Next portal mode: school (default) or sports (staff job titles in scheduling).
+      NEXT_MODE: ${NEXT_MODE:-school}
+      # Next portal color theme: maroon or blue. Empty: blue in sports mode, else maroon.
+      NEXT_THEME: ${NEXT_THEME:-}
       # ROSARIO_REST_API_SECRET & CLERK_*: from env_file above.
       # REST secret: generate with openssl rand -hex 32.
 #      ROSARIOSIS_LANG: 'es_ES'

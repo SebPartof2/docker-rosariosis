@@ -40,6 +40,8 @@ services:
       PGDATABASE: rosariosis
       ROSARIOSIS_YEAR: 2026
       ROSARIOSIS_TIMEZONE: America/Chicago
+      NEXT_MODE: ${NEXT_MODE:-school}
+      NEXT_THEME: ${NEXT_THEME:-}
 
 volumes:
   db:

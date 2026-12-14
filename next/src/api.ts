@@ -31,6 +31,8 @@ export interface Session {
   firstLogin: FirstLoginStep | null;
   /** The Teacher_MCP plugin is on: Claude connectors page. */
   mcp: boolean;
+  /** NEXT_MODE of the deployment: sports shows staff job titles in scheduling. */
+  mode?: 'school' | 'sports';
 }
 
 export interface FirstLoginStep {
@@ -353,6 +355,18 @@ export function setCsrfToken(token: string) {
   csrfToken = token;
 }
 
+let appMode: 'school' | 'sports' = 'school';
+
+/** Remember the deployment's mode (Session.mode). */
+export function setAppMode(mode: Session['mode']) {
+  appMode = mode === 'sports' ? 'sports' : 'school';
+}
+
+/** Sports mode (NEXT_MODE=sports): staff job titles in scheduling. */
+export function sportsMode(): boolean {
+  return appMode === 'sports';
+}
+
 async function request<T>(
   method: 'GET' | 'POST',
   action: string,
@@ -409,6 +423,32 @@ export interface MsTeacher {
   firstName: string;
   lastName: string;
   email: string | null;
+  /** Departments this school year, leads and sub-departments first. */
+  departments?: StaffDepartment[];
+}
+
+/** A staff member's department or sub-department. */
+export interface StaffDepartment {
+  id: number;
+  title: string;
+  /** Set for a sub-department. */
+  parentTitle: string | null;
+  lead: boolean;
+}
+
+export interface Department {
+  id: number;
+  /** Set for a sub-department. */
+  parentId: number | null;
+  title: string;
+  members: { staffId: number; lead: boolean }[];
+}
+
+export interface DepartmentsPage {
+  /** Departments by title, each followed by its sub-departments. */
+  departments: Department[];
+  staff: { staffId: number; firstName: string; lastName: string; profile: string }[];
+  canEdit: boolean;
 }
 
 export interface MsSection {
@@ -513,6 +553,8 @@ export interface PlanTeacher {
   title: string | null;
   firstName: string;
   lastName: string;
+  /** Departments this school year, leads and sub-departments first. */
+  departments?: StaffDepartment[];
 }
 
 export interface PlanSection {
@@ -886,6 +928,11 @@ export const api = {
   teacherRules: () => request<TeacherRulesPage>('GET', 'teacher-rules'),
   saveTeacherRule: (staffId: number, rule: Partial<TeacherRule> & { remove?: boolean }) =>
     request<{ rules: TeacherRules }>('POST', 'teacher-rules', {}, { staffId, ...rule }),
+  departments: () => request<DepartmentsPage>('GET', 'departments'),
+  departmentSave: (body: { id?: number; parentId?: number | null; title: string }) => request<DepartmentsPage>('POST', 'department-save', {}, body),
+  departmentDelete: (id: number) => request<DepartmentsPage>('POST', 'department-delete', {}, { id }),
+  departmentMember: (body: { departmentId: number; staffId: number; member: boolean; lead: boolean }) =>
+    request<DepartmentsPage>('POST', 'department-member', {}, body),
   sectionOptions: () => request<SectionOptions>('GET', 'section-options'),
   sectionCreate: (body: { courseId: number; termId: number; periodId: number; teacherId: number }) =>
     request<{ coursePeriodId: number; title: string }>('POST', 'section-create', {}, body),

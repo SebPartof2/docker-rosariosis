@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type MasterSchedule, type MsSection, type SectionOptions } from '../api';
 import { meetingDays } from '../format';
 import { Icon } from '../icons';
-import { daysOverlap, effectiveRule, teacherLabel } from '../planChecks';
+import { daysOverlap, effectiveRule, teacherLabel, teacherOption } from '../planChecks';
 import { CoursePicker } from './CoursePicker';
 import { Dialog } from './Dialog';
 
@@ -198,7 +198,7 @@ export function NewSectionDialog({
                 <option value={0}>Choose a teacher</option>
                 {opts.teachers.map((t) => (
                   <option key={t.staffId} value={t.staffId}>
-                    {teacherLabel(t)}
+                    {teacherOption(t)}
                   </option>
                 ))}
               </select>

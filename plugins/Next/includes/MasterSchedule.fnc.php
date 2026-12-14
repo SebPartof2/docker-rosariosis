@@ -420,7 +420,7 @@ function _nextMasterTeachers( $staff_ids )
 		WHERE STAFF_ID IN (" . implode( ',', $staff_ids ) . ")
 		ORDER BY LAST_NAME,FIRST_NAME" );
 
-	return array_map( function( $teacher )
+	return NextAddDepartments( array_map( function( $teacher )
 	{
 		return [
 			'staffId' => (int) $teacher['STAFF_ID'],
@@ -429,5 +429,5 @@ function _nextMasterTeachers( $staff_ids )
 			'lastName' => $teacher['LAST_NAME'],
 			'email' => $teacher['EMAIL'],
 		];
-	}, array_values( (array) $staff ) );
+	}, array_values( (array) $staff ) ) );
 }

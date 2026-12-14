@@ -28,6 +28,8 @@ import {
   requirementProblems,
   runChecks,
   teacherLabel,
+  teacherOption,
+  departmentsLabel,
   teacherLoad,
   teachingPeriods,
   type CheckInput,
@@ -1021,7 +1023,7 @@ function PlanGrid({
   return (
     <div className="panel pl-grid-wrap">
       <div className="ms-wrap pl-fit" ref={wrapRef} style={wrapH ? { height: wrapH } : undefined}>
-        <table className="ms pl-grid" style={{ '--cols': periods.length, '--row-h': `${rowH}px` } as React.CSSProperties}>
+        <table className={`ms pl-grid${data.teachers.some((t) => t.departments?.length) ? ' pl-depts' : ''}`} style={{ '--cols': periods.length, '--row-h': `${rowH}px` } as React.CSSProperties}>
           <thead>
             <tr>
               <th className="ms-corner" scope="col">
@@ -1047,9 +1049,11 @@ function PlanGrid({
                   <th scope="row" className="ms-rowhdr">
                     {(() => {
                       const name = r.teacher ? teacherLabel(r.teacher) : 'Unassigned';
+                      const dept = departmentsLabel(r.teacher);
                       const count = load
                         ? `${load.sections} section${load.sections === 1 ? '' : 's'} · ${load.free} free`
                         : `${shown.filter((s) => !s.teacherId).length} without a teacher`;
+                      const tip = [name, departmentsLabel(r.teacher, true), count].filter(Boolean).join('\n');
                       const flag = problems.length > 0 && (
                         <span className="pl-flag" title={problems.map((p) => p.text).join('\n')}>
                           {' '}
@@ -1057,20 +1061,41 @@ function PlanGrid({
                         </span>
                       );
                       // Short rows: the name only; the counts in its tooltip.
-                      return rowH < 38 ? (
-                        <div className="pl-rowbox" title={`${name}\n${count}`}>
+                      // Departments come right after the name, so who fits what is visible.
+                      // Short rows: one line; the rest in the tooltip.
+                      if (rowH < 38)
+                        return (
+                          <div className="pl-rowbox" title={tip}>
+                            <b>
+                              {name}
+                              {dept && <span className="pl-dept"> · {dept}</span>}
+                              {flag}
+                            </b>
+                          </div>
+                        );
+                      if (!dept)
+                        return (
+                          <div className="pl-rowbox" title={tip}>
+                            <b>{name}</b>
+                            <span>
+                              {count}
+                              {flag}
+                            </span>
+                          </div>
+                        );
+                      return (
+                        <div className="pl-rowbox" title={tip}>
                           <b>
                             {name}
-                            {flag}
+                            {rowH < 54 && flag}
                           </b>
-                        </div>
-                      ) : (
-                        <div className="pl-rowbox">
-                          <b title={name}>{name}</b>
-                          <span>
-                            {count}
-                            {flag}
-                          </span>
+                          <span className="pl-dept">{dept}</span>
+                          {rowH >= 54 && (
+                            <span>
+                              {count}
+                              {flag}
+                            </span>
+                          )}
                         </div>
                       );
                     })()}
@@ -1448,7 +1473,7 @@ function TeacherSelect({ teachers, value, onChange, disabled, id }: { teachers: 
         <option value={0}>Unassigned</option>
         {teachers.map((t) => (
           <option key={t.staffId} value={t.staffId}>
-            {teacherLabel(t)}
+            {teacherOption(t)}
           </option>
         ))}
       </select>

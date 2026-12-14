@@ -7,6 +7,7 @@ import { SubjectIcon } from '../components/SubjectIcon';
 import { lastFirst, mdy, meetingDays } from '../format';
 import { Icon } from '../icons';
 import { subjectColor } from '../components/SubjectIcon';
+import { departmentsLabel } from '../planChecks';
 import { navigate } from '../router';
 
 type Rows = 'teachers' | 'rooms' | 'courses';
@@ -31,6 +32,9 @@ interface Row {
   key: string;
   label: string;
   sub: string;
+  /** sub is the teacher's departments; subTitle their full names. */
+  dept?: boolean;
+  subTitle?: string;
   sections: MsSection[];
 }
 
@@ -85,7 +89,7 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
       if (!q) return true;
       const t = teachers.get(s.teacherId);
       const t2 = s.secondaryTeacherId ? teachers.get(s.secondaryTeacherId) : undefined;
-      return [s.courseTitle, s.sectionCode, s.room ?? '', t?.firstName, t?.lastName, t2?.lastName]
+      return [s.courseTitle, s.sectionCode, s.room ?? '', t?.firstName, t?.lastName, t2?.lastName, departmentsLabel(t, true), departmentsLabel(t2, true)]
         .some((v) => v && v.toLowerCase().includes(q));
     });
   }, [data, query, subjectId, teachers]);
@@ -105,7 +109,14 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
     }
     const out = [...map.values()];
     for (const r of out) {
+      const teacher = rows === 'teachers' ? teachers.get(Number(r.key.slice(1))) : undefined;
+      const depts = departmentsLabel(teacher, true);
       if (rows === 'courses') r.sub = r.sections[0].subject;
+      else if (depts) {
+        r.sub = depts;
+        r.subTitle = depts;
+        r.dept = true;
+      }
       else {
         // Most-taught subject first.
         const count = new Map<string, number>();
@@ -233,7 +244,9 @@ export function MasterSchedulePage({ mp, rows: rowsParam, subject: subjectParam 
                 <tr key={r.key}>
                   <th scope="row" className="ms-rowhdr">
                     <b>{r.label}</b>
-                    <span>{r.sub}</span>
+                    <span className={r.dept ? 'ms-dept' : undefined} title={r.subTitle}>
+                      {r.sub}
+                    </span>
                   </th>
                   {periods.map((p) => {
                     const here = r.sections.filter((s) => s.meetings.some((m) => m.periodId === p.periodId));

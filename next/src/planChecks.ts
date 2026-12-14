@@ -1,7 +1,7 @@
 // Section planning checks: run in the browser on every change.
 // Blockers stop the load (the server checks them again); warnings never do.
 
-import type { MsPeriod, MsTerm, PlanCourse, PlanRequestStudent, PlanSection, PlanTeacher, TeacherRule, TeacherRules } from './api';
+import type { MsPeriod, MsTerm, PlanCourse, PlanRequestStudent, PlanSection, PlanTeacher, StaffDepartment, TeacherRule, TeacherRules } from './api';
 
 export type IssueKind =
   | 'no-teacher'
@@ -65,6 +65,22 @@ export function effectiveRule(rules: TeacherRules, staffId: number): TeacherRule
 
 export function teacherLabel(t: PlanTeacher | undefined): string {
   return t ? `${t.lastName}, ${t.firstName}` : 'No teacher';
+}
+
+/** One department: "Athletics › Football (Lead)". */
+export function departmentName(d: StaffDepartment): string {
+  return (d.parentTitle ? `${d.parentTitle} › ` : '') + d.title + (d.lead ? ' (Lead)' : '');
+}
+
+/** A teacher's departments, shortest form: sub-department titles only. */
+export function departmentsLabel(t: { departments?: StaffDepartment[] } | null | undefined, full = false): string {
+  return (t?.departments ?? []).map((d) => (full ? departmentName(d) : d.title + (d.lead ? ' (Lead)' : ''))).join(', ');
+}
+
+/** Name and departments: for teacher pickers. */
+export function teacherOption(t: PlanTeacher): string {
+  const depts = departmentsLabel(t);
+  return depts ? `${teacherLabel(t)} — ${depts}` : teacherLabel(t);
 }
 
 /** Days shared? Empty days means every day. */

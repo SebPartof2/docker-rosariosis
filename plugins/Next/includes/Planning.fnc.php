@@ -186,7 +186,7 @@ function _nextPlanTeachers()
 		AND (SCHOOLS IS NULL OR SCHOOLS='' OR position('," . UserSchool() . ",' IN SCHOOLS)>0)
 		ORDER BY LAST_NAME,FIRST_NAME" );
 
-	return array_map( function( $teacher )
+	return NextAddDepartments( array_map( function( $teacher )
 	{
 		return [
 			'staffId' => (int) $teacher['STAFF_ID'],
@@ -194,7 +194,7 @@ function _nextPlanTeachers()
 			'firstName' => $teacher['FIRST_NAME'],
 			'lastName' => $teacher['LAST_NAME'],
 		];
-	}, array_values( (array) $staff ) );
+	}, array_values( (array) $staff ) ) );
 }
 
 /**
