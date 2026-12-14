@@ -8,6 +8,11 @@ JSON API for the Next portal, the app served at `/next/` (source in `next/`).
 - Writes (POST) need the `X-CSRF-Token` header (token from `action=session`).
 - The API answers only when the plugin is activated in
   School > Configuration > Plugins.
+- School year: `action=context` switches it as the classic menu does (`Side.php`),
+  among the years where the user has an account at the school. The session is
+  shared, so RosarioSIS switches too; `User()` reads that year's account. The
+  quarter starts at today's quarter, else the year's last (past year) or first.
+  The app warns while the year is not the default one (`Config('SYEAR')`).
 
 Reads and writes follow the classic programs' rules, using RosarioSIS functions
 where it has them:

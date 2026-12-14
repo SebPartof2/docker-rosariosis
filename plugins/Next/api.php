@@ -8,6 +8,7 @@
  * functions, including DBDate() and its sim date.
  *
  * GET  api.php?action=session
+ * POST api.php?action=context          { syear }  Switch school year (as the classic menu does); answers the session
  * POST api.php?action=first-login       { password }
  * GET  api.php?action=teaching-center&date=YYYY-MM-DD
  * GET  api.php?action=attendance&cp=ID&date=YYYY-MM-DD[&period=ID][&category=ID]
@@ -161,7 +162,9 @@ if ( $action !== 'session'
 
 	$wanted = in_array( $action, $admin_actions, true ) ? 'admin' : 'teacher';
 
-	if ( User( 'PROFILE' ) !== $wanted )
+	// Teachers and administrators.
+	if ( $action !== 'context'
+		&& User( 'PROFILE' ) !== $wanted )
 	{
 		NextApiSend( 403, [ 'error' => $wanted === 'admin' ? 'admins_only' : 'teachers_only' ] );
 	}
@@ -172,6 +175,12 @@ switch ( $method . ' ' . $action )
 	case 'GET session':
 
 		NextApiSend( 200, NextApiSession() );
+
+	case 'POST context':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+
+		NextApiSend( 200, NextApiSwitchYear( NextApiJsonBody() ) );
 
 	case 'POST first-login':
 

@@ -17,6 +17,7 @@ const P = {
   home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
   search: 'M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z',
   chevD: 'M16.6 8.6L12 13.2 7.4 8.6 6 10l6 6 6-6z',
+  warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
 } as const;
 
 export type IconName = keyof typeof P;

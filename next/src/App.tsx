@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, ApiError, classicUrl, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
 import { honorific, mdy, schoolYear } from './format';
 import { Icon } from './icons';
-import { confirmLeave, href, useRoute } from './router';
+import { confirmLeave, href, setUnsaved, useRoute } from './router';
 import { TeachingCenterPage } from './pages/TeachingCenter';
 import { AttendancePage } from './pages/Attendance';
 import { GradeBookPage } from './pages/GradeBook';
@@ -344,9 +344,9 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
       </a>
       {session && (
         <div className="hdr-right">
-          <div className="ctx" title="School, school year and marking period. Change them in RosarioSIS.">
+          <div className="ctx" title="School, school year and marking period">
             <span className="hide-sm">{session.school?.title} &nbsp;·&nbsp;</span>
-            {schoolYear(session.syear)}
+            <YearPicker session={session} />
             {session.markingPeriod && <>&nbsp;·&nbsp;{session.markingPeriod.shortName || session.markingPeriod.title}</>}
           </div>
           <div className="acct">
@@ -412,6 +412,79 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
         </div>
       )}
     </header>
+  );
+}
+
+/** Reload Next in another school year: sections, plans and IDs are per year, so start over at home. */
+async function switchYear(syear: number) {
+  if (!confirmLeave()) return false;
+  try {
+    await api.switchYear(syear);
+  } catch {
+    window.alert('Could not switch the school year. Try again.');
+    return false;
+  }
+  setUnsaved(false);
+  window.location.hash = href('/');
+  window.location.reload();
+  return true;
+}
+
+/** School year of the context bar: a menu when the user has more than one. */
+function YearPicker({ session }: { session: Session }) {
+  const [busy, setBusy] = useState(false);
+  if (session.years.length < 2) return <>{schoolYear(session.syear)}</>;
+  return (
+    <select
+      className={`ctx-year${session.syear !== session.currentSyear ? ' other' : ''}`}
+      aria-label="School year"
+      value={session.syear}
+      disabled={busy}
+      onChange={async (e) => {
+        setBusy(true);
+        if (!(await switchYear(Number(e.target.value)))) setBusy(false);
+      }}
+    >
+      {session.years.map((y) => (
+        <option key={y} value={y}>
+          {schoolYear(y)}
+          {y === session.currentSyear ? ' (current)' : ''}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Warning while working in a past or future school year. */
+function YearBanner({ session }: { session: Session }) {
+  const [busy, setBusy] = useState(false);
+  if (session.syear === session.currentSyear) return null;
+  const past = session.syear < session.currentSyear;
+  return (
+    <div className={`year-banner ${past ? 'past' : 'future'}`} role="status">
+      <Icon name="warn" size={20} />
+      <span>
+        <b>
+          You are in {past ? 'a past' : 'a future'} school year: {schoolYear(session.syear)}.
+        </b>{' '}
+        {past
+          ? 'Everything you see and change is in that year, not the current one.'
+          : 'This year is still being set up; changes do not affect the current year.'}
+      </span>
+      {session.years.includes(session.currentSyear) && (
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            if (!(await switchYear(session.currentSyear))) setBusy(false);
+          }}
+        >
+          Back to {schoolYear(session.currentSyear)}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -633,6 +706,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <>
       <Header session={session} onMenu={() => setMenuOpen((o) => !o)} onSignedOut={onSignedOut} />
+      <YearBanner session={session} />
       <div className="frame">
         <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
         <div className="main">{content}</div>

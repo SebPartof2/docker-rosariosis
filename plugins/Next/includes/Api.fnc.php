@@ -231,7 +231,7 @@ function NextApiEnsureContext()
 		return;
 	}
 
-	$qtrs = DBGet( "SELECT MARKING_PERIOD_ID
+	$qtrs = DBGet( "SELECT MARKING_PERIOD_ID,START_DATE,END_DATE
 		FROM school_marking_periods
 		WHERE MP='QTR'
 		AND SCHOOL_ID='" . UserSchool() . "'
@@ -243,10 +243,80 @@ function NextApiEnsureContext()
 	if ( ! UserMP()
 		|| ! in_array( (string) UserMP(), array_map( 'strval', $qtr_ids ), true ) )
 	{
-		$mp = GetCurrentMP( 'QTR', DBDate(), false );
+		// Today's quarter; in a past year its last quarter, else its first.
+		// Not GetCurrentMP(): it keeps its first answer for the whole request (school year switch).
+		$mp = $qtr_ids ? ( DBDate() > max( array_column( $qtrs, 'END_DATE' ) ) ? end( $qtr_ids ) : $qtr_ids[0] ) : null;
 
-		$_SESSION['UserMP'] = $mp ? $mp : ( $qtr_ids ? $qtr_ids[0] : null );
+		foreach ( $qtrs as $qtr )
+		{
+			if ( DBDate() >= $qtr['START_DATE'] && DBDate() <= $qtr['END_DATE'] )
+			{
+				$mp = $qtr['MARKING_PERIOD_ID'];
+			}
+		}
+
+		$_SESSION['UserMP'] = $mp;
 	}
+}
+
+/**
+ * School years the user can switch to, latest first: the years of the current
+ * school where the user has an account (same username), as the classic menu lists them
+ *
+ * @return int[]
+ */
+function NextApiYears()
+{
+	if ( ! UserSchool() )
+	{
+		return [ (int) UserSyear() ];
+	}
+
+	$years = array_map( 'intval', array_column( (array) DBGet( "SELECT DISTINCT sy.SYEAR
+		FROM schools sy,staff s
+		WHERE sy.ID='" . UserSchool() . "'
+		AND s.SYEAR=sy.SYEAR
+		AND (s.SCHOOLS IS NULL OR position(CONCAT(',', sy.ID, ',') IN s.SCHOOLS)>0)
+		AND s.USERNAME=(SELECT USERNAME
+			FROM staff
+			WHERE STAFF_ID='" . User( 'STAFF_ID' ) . "')
+		ORDER BY sy.SYEAR DESC" ), 'SYEAR' ) );
+
+	return $years ? $years : [ (int) UserSyear() ];
+}
+
+/**
+ * Switch school year, as the classic menu does (Side.php): the session is shared,
+ * so RosarioSIS switches too. User() then reads the user's account of that year.
+ * The quarter, section and selected user belong to the old year.
+ *
+ * @param array $body { syear }
+ *
+ * @return array NextApiSession()
+ */
+function NextApiSwitchYear( $body )
+{
+	global $_ROSARIO;
+
+	$syear = (int) issetVal( $body['syear'], 0 );
+
+	if ( ! in_array( $syear, NextApiYears(), true ) )
+	{
+		NextApiSend( 400, [ 'error' => 'bad_field', 'field' => 'syear' ] );
+	}
+
+	if ( $syear !== (int) UserSyear() )
+	{
+		$_SESSION['UserSyear'] = (string) $syear;
+
+		unset( $_SESSION['UserMP'], $_SESSION['UserCoursePeriod'], $_SESSION['staff_id'], $_ROSARIO['User'] );
+
+		NextApiEnsureContext();
+
+		error_log( 'Next API: ' . User( 'USERNAME' ) . ' switched to school year ' . $syear );
+	}
+
+	return NextApiSession();
 }
 
 /**
@@ -277,6 +347,9 @@ function NextApiSession()
 			'shortName' => $school[1]['SHORT_NAME'],
 		] : null,
 		'syear' => (int) UserSyear(),
+		// School years the user can open (classic menu), and the default one (School > Configuration).
+		'years' => NextApiYears(),
+		'currentSyear' => (int) Config( 'SYEAR' ),
 		'markingPeriod' => $mp ? [
 			'id' => (int) $mp[1]['MARKING_PERIOD_ID'],
 			'title' => $mp[1]['TITLE'],

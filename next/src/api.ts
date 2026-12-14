@@ -20,6 +20,10 @@ export interface Session {
   };
   school: { id: number; title: string; shortName: string | null } | null;
   syear: number;
+  /** School years the user can switch to, latest first. */
+  years: number[];
+  /** The school's default year (School > Configuration): others are past or future years. */
+  currentSyear: number;
   markingPeriod: { id: number; title: string; shortName: string; startDate: string; endDate: string } | null;
   today: string;
   csrfToken: string;
@@ -820,6 +824,8 @@ export interface OnTrack {
 
 export const api = {
   session: () => request<Session>('GET', 'session'),
+  /** Switch school year: RosarioSIS shares the session, so it switches too. */
+  switchYear: (syear: number) => request<Session>('POST', 'context', {}, { syear }),
   teachingCenter: (date?: string) => request<TeachingCenter>('GET', 'teaching-center', { date }),
   sections: () => request<{ sections: SectionSummary[] }>('GET', 'sections'),
   attendance: (cp: number, date?: string, period?: number, category?: number) =>
