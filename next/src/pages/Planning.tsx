@@ -356,6 +356,8 @@ type LockMode = 'starting' | 'edit' | 'locked' | 'idle' | 'lost' | 'readonly';
  */
 function usePlanLock(planId: number, wanted: boolean) {
   const token = useMemo(newToken, []);
+  // The token this tab held before a reload: the lock is still ours.
+  const lockKey = `next-plan-lock-${planId}`;
   const [mode, setMode] = useState<LockMode>('starting');
   const [holder, setHolder] = useState<PlanLock | null>(null);
   const lastActive = useRef(Date.now());
@@ -379,7 +381,18 @@ function usePlanLock(planId: number, wanted: boolean) {
   const acquire = useCallback(
     async (takeover = false) => {
       try {
-        const r = await api.planLock(planId, token, takeover);
+        let previous: string | null = null;
+        try {
+          previous = sessionStorage.getItem(lockKey);
+        } catch {
+          // Storage blocked: a reload waits for the old lock like another tab.
+        }
+        const r = await api.planLock(planId, token, takeover, previous && previous !== token ? previous : undefined);
+        try {
+          sessionStorage.setItem(lockKey, token);
+        } catch {
+          // Same as above.
+        }
         lastActive.current = Date.now();
         setHolder(r.plan.lock);
         setMode('edit');
@@ -387,7 +400,7 @@ function usePlanLock(planId: number, wanted: boolean) {
         if (!fail(e)) setMode('readonly');
       }
     },
-    [planId, token, fail],
+    [planId, token, fail, lockKey],
   );
 
   useEffect(() => {
@@ -553,7 +566,7 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
   const [add, setAdd] = useState<AddTarget | null>(null);
   const [highlight, setHighlight] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState('');
-  const [allPeriods, setAllPeriods] = useState(false);
+  const [allPeriods, setAllPeriods] = useState(true);
   const view: View = viewParam === 'courses' || viewParam === 'checks' ? viewParam : 'grid';
   const termFilter = termParam ?? 0;
 
@@ -934,7 +947,9 @@ function PlanGrid({
 
   const shown = sections.filter((s) => !term || termOverlaps(input.terms.get(s.termId), term));
   const teaching = teachingPeriods(sections, data.periods);
-  const periods: (MsPeriod | null)[] = [...(allPeriods || teaching.length === 0 ? data.periods : teaching), null];
+  // Unchecked "Show every period": only the periods with a planned section.
+  const used = data.periods.filter((p) => sections.some((s) => s.periodId === p.periodId));
+  const periods: (MsPeriod | null)[] = [...(allPeriods || used.length === 0 ? data.periods : used), null];
 
   const matches = (s: PlanSection) => {
     if (!q) return true;

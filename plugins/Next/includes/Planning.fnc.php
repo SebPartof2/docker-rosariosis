@@ -755,8 +755,17 @@ function NextPlanLock( $body )
 		NextApiSend( 409, [ 'error' => 'plan_loaded' ] );
 	}
 
+	// The same tab after a reload: its old page still holds the lock (its unlock
+	// may arrive later, with the old token, and then changes nothing).
+	$previous = is_string( issetVal( $body['previous'] ) ) ? $body['previous'] : '';
+
+	$reload = $previous !== ''
+		&& (int) $plan['LOCK_STAFF_ID'] === (int) User( 'STAFF_ID' )
+		&& hash_equals( (string) $plan['LOCK_TOKEN'], $previous );
+
 	if ( $plan['LOCK_ACTIVE'] === 'Y'
 		&& ! hash_equals( (string) $plan['LOCK_TOKEN'], $token )
+		&& ! $reload
 		&& empty( $body['takeover'] ) )
 	{
 		NextApiSend( 409, [ 'error' => 'plan_locked', 'plan' => _nextPlanPayload( $plan, $token ) ] );

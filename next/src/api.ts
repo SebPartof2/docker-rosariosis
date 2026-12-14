@@ -874,7 +874,9 @@ export const api = {
   planRename: (id: number, title: string, notes: string) => request<{ plan: PlanSummary }>('POST', 'plan-rename', {}, { id, title, notes }),
   planDelete: (id: number, token?: string) => request<{ deleted: boolean }>('POST', 'plan-delete', {}, { id, token }),
   plan: (id: number, token?: string) => request<PlanData>('GET', 'plan', { id, token }),
-  planLock: (id: number, token: string, takeover = false) => request<{ plan: PlanSummary }>('POST', 'plan-lock', {}, { id, token, takeover }),
+  /** previous: this tab's token before a reload, so the old page's lock passes to the new one. */
+  planLock: (id: number, token: string, takeover = false, previous?: string) =>
+    request<{ plan: PlanSummary }>('POST', 'plan-lock', {}, { id, token, takeover, previous }),
   planHeartbeat: (id: number, token: string) => request<{ plan: PlanSummary }>('POST', 'plan-heartbeat', {}, { id, token }),
   planSections: (id: number, token: string, ops: PlanOp[]) =>
     request<{ created: Record<string, number>; sections: PlanSection[]; plan: PlanSummary }>('POST', 'plan-sections', {}, { id, token, ops }),
