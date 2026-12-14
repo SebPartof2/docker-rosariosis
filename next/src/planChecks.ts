@@ -96,10 +96,12 @@ export function sectionMeeting(s: PlanSection, input: Pick<CheckInput, 'courses'
   };
 }
 
-/** Periods with at least one placed section, in bell order: a teacher's free periods are counted among them. */
-export function teachingPeriods(sections: PlanSection[], periods: MsPeriod[]): MsPeriod[] {
-  const used = new Set(sections.map((s) => s.periodId).filter(Boolean));
-  return periods.filter((p) => used.has(p.periodId));
+/**
+ * Periods a teacher's free periods and runs are counted over, in bell order:
+ * every period of the school, so a period nobody teaches yet counts as free.
+ */
+export function teachingPeriods(_sections: PlanSection[], periods: MsPeriod[]): MsPeriod[] {
+  return periods;
 }
 
 export interface TeacherLoad {
