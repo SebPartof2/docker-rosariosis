@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   api,
   ApiError,
@@ -51,6 +51,9 @@ export function stamp(ts: string | null | undefined): string {
 
 const shortDays = (days: string) => days.split('').map((c) => (c === 'H' ? 'Th' : c === 'S' ? 'Sa' : c === 'U' ? 'Su' : c)).join('');
 const EVERY_DAY = 'MTWHF';
+/** Smallest row of the planning grid, and smallest course chip in a box (px). */
+const ROW_MIN = 28;
+const CHIP_MIN = 16;
 
 function newToken(): string {
   const c = window.crypto as Crypto & { randomUUID?: () => string };
@@ -823,6 +826,14 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
               Clear highlight ({highlight.size})
             </button>
           )}
+          {view === 'grid' && (
+            <label
+              className="check pl-allper"
+              title={editable ? 'Drag a section to move it. Click an empty cell to add one there.' : undefined}
+            >
+              <input type="checkbox" checked={allPeriods} onChange={(e) => setAllPeriods(e.target.checked)} /> Show every period
+            </label>
+          )}
         </div>
       </div>
 
@@ -835,7 +846,6 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
           termFilter={termFilter}
           query={query}
           allPeriods={allPeriods}
-          setAllPeriods={setAllPeriods}
           highlight={highlight}
           editable={editable}
           onOpen={setOpen}
@@ -916,7 +926,6 @@ function PlanGrid({
   termFilter,
   query,
   allPeriods,
-  setAllPeriods,
   highlight,
   editable,
   onOpen,
@@ -930,7 +939,6 @@ function PlanGrid({
   termFilter: number;
   query: string;
   allPeriods: boolean;
-  setAllPeriods: (v: boolean) => void;
   highlight: Set<number>;
   editable: boolean;
   onOpen: (id: number) => void;
@@ -971,6 +979,37 @@ function PlanGrid({
   const sectionIssues = new Map<number, Issue[]>();
   for (const i of issues) if (i.scope === 'section') for (const id of i.sectionIds) sectionIssues.set(id, [...(sectionIssues.get(id) ?? []), i]);
 
+  // Fit the grid to the screen: equal rows sharing the height left below it.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [rowH, setRowH] = useState(48);
+  const [wrapH, setWrapH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const fit = () => {
+      const table = el.querySelector('table');
+      const head = table?.tHead?.getBoundingClientRect().height ?? 0;
+      const foot = table?.tFoot?.getBoundingClientRect().height ?? 0;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      // Below: the page's bottom padding.
+      const room = Math.max(240, window.innerHeight - top - 36);
+      const row = Math.max(ROW_MIN, Math.floor((room - head - foot - 2) / Math.max(1, rows.length)));
+      setRowH(row);
+      setWrapH(Math.min(room, head + foot + row * rows.length + 2));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(document.body);
+    window.addEventListener('resize', fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [rows.length, periods.length]);
+  // Chips that fit in a box; beyond that a "+N" badge in its corner.
+  const boxH = rowH - 7;
+  const fits = Math.max(1, Math.floor((boxH + 2) / (CHIP_MIN + 2)));
+
   const drop = (id: number, teacherId: number | null, periodId: number | null) => {
     const s = sections.find((x) => x.id === id);
     setDragging(null);
@@ -981,14 +1020,8 @@ function PlanGrid({
 
   return (
     <div className="panel pl-grid-wrap">
-      <div className="pl-grid-tools">
-        <label className="check">
-          <input type="checkbox" checked={allPeriods} onChange={(e) => setAllPeriods(e.target.checked)} /> Show every period
-        </label>
-        {editable && <span className="muted">Drag a section to move it. Click an empty cell to add one there.</span>}
-      </div>
-      <div className="ms-wrap">
-        <table className="ms pl-grid">
+      <div className="ms-wrap pl-fit" ref={wrapRef} style={wrapH ? { height: wrapH } : undefined}>
+        <table className="ms pl-grid" style={{ '--cols': periods.length, '--row-h': `${rowH}px` } as React.CSSProperties}>
           <thead>
             <tr>
               <th className="ms-corner" scope="col">
@@ -1012,18 +1045,35 @@ function PlanGrid({
               return (
                 <tr key={r.key} className={r.teacher ? undefined : 'pl-unassigned'}>
                   <th scope="row" className="ms-rowhdr">
-                    <b>{r.teacher ? teacherLabel(r.teacher) : 'Unassigned'}</b>
-                    <span>
-                      {load
+                    {(() => {
+                      const name = r.teacher ? teacherLabel(r.teacher) : 'Unassigned';
+                      const count = load
                         ? `${load.sections} section${load.sections === 1 ? '' : 's'} · ${load.free} free`
-                        : `${shown.filter((s) => !s.teacherId).length} without a teacher`}
-                      {problems.length > 0 && (
+                        : `${shown.filter((s) => !s.teacherId).length} without a teacher`;
+                      const flag = problems.length > 0 && (
                         <span className="pl-flag" title={problems.map((p) => p.text).join('\n')}>
                           {' '}
                           ⚠ {problems.length}
                         </span>
-                      )}
-                    </span>
+                      );
+                      // Short rows: the name only; the counts in its tooltip.
+                      return rowH < 38 ? (
+                        <div className="pl-rowbox" title={`${name}\n${count}`}>
+                          <b>
+                            {name}
+                            {flag}
+                          </b>
+                        </div>
+                      ) : (
+                        <div className="pl-rowbox">
+                          <b title={name}>{name}</b>
+                          <span>
+                            {count}
+                            {flag}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </th>
                   {periods.map((p) => {
                     const periodId = p?.periodId ?? null;
@@ -1056,11 +1106,13 @@ function PlanGrid({
                           drop(Number(e.dataTransfer.getData('text/plain')) || draggingRef.current || 0, staffId, periodId);
                         }}
                         onClick={(e) => {
-                          if (!editable || e.target !== e.currentTarget) return;
+                          const t = e.target as HTMLElement;
+                          if (!editable || (t !== e.currentTarget && !t.classList.contains('pl-box'))) return;
                           onAdd({ teacherId: staffId, periodId, termId: termFilter || undefined });
                         }}
                       >
-                        {here.map((s) => (
+                        <div className="pl-box">
+                        {here.slice(0, fits).map((s) => (
                           <PlanChip
                             key={s.id}
                             s={s}
@@ -1076,6 +1128,20 @@ function PlanGrid({
                             }}
                           />
                         ))}
+                        {here.length > fits && (
+                          <button
+                            type="button"
+                            className="pl-more"
+                            title={here
+                              .slice(fits)
+                              .map((s) => input.courses.get(s.courseId)?.title ?? '')
+                              .join('\n')}
+                            onClick={() => onOpen(here[fits].id)}
+                          >
+                            +{here.length - fits}
+                          </button>
+                        )}
+                        </div>
                       </td>
                     );
                   })}

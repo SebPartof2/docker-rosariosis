@@ -635,6 +635,7 @@ table.list.pl-tbl td { vertical-align: top; }
 .pl-bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pl-bar-info { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: var(--ink-2); }
 .pl-bar-info .pl-bad, .pl-bar-info .pl-bad b { color: #c62828; }
+.pl-bar-info .pl-allper { margin-left: auto; color: var(--ink); }
 .pl-find { width: 220px; }
 .pl-n { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #e0e0e0; color: var(--ink); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .pl-n.bad { background: #c62828; color: #fff; }
@@ -643,7 +644,7 @@ table.list.pl-tbl td { vertical-align: top; }
 .pl-grid-wrap { overflow: hidden; }
 .pl-grid-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #e0e0e0; font-size: 13px; }
 table.ms.pl-grid tbody td.pl-cell { cursor: copy; }
-table.ms.pl-grid tbody td.pl-cell:empty:hover { background: #f3f8fd; box-shadow: inset 0 0 0 1px #a9c8ea; }
+table.ms.pl-grid tbody td.pl-cell:has(.pl-box:empty):hover { background: #f3f8fd; box-shadow: inset 0 0 0 1px #a9c8ea; }
 table.ms.pl-grid td.pl-over { background: #e3effb !important; box-shadow: inset 0 0 0 2px var(--link); }
 table.ms.pl-grid td.pl-unavail { background: repeating-linear-gradient(135deg, #fafafa 0 6px, #eeeeee 6px 12px); }
 table.ms.pl-grid th.pl-noper, table.ms.pl-grid tr td:last-child { background-color: #fbfbfb; }
@@ -856,3 +857,24 @@ table.list.gr-subs .input { height: 34px; }
 
 .cp-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 12px; color: var(--muted); text-align: center; }
 .cp-empty-art { width: 56px; height: 56px; border-radius: 50%; background: #f2f2f2; display: flex; align-items: center; justify-content: center; }
+
+/* Planning grid: fits the screen, every box the same size, courses inside their box */
+.ms-wrap.pl-fit { max-height: none; min-height: 0; }
+table.ms.pl-grid { width: 100%; }
+@media (max-width: 760px) { table.ms.pl-grid { min-width: calc(128px + var(--cols) * 72px); } }
+table.ms.pl-grid thead th { width: auto; padding: 6px 8px; overflow: hidden; }
+table.ms.pl-grid thead th.ms-corner { width: 160px; }
+table.ms.pl-grid thead th .ms-per, table.ms.pl-grid thead th .ms-pertitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.ms.pl-grid tbody th.ms-rowhdr { padding: 4px 8px; height: var(--row-h); }
+table.ms.pl-grid tbody td { padding: 3px; height: var(--row-h); }
+.pl-rowbox { height: calc(var(--row-h) - 9px); overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.pl-rowbox b, .pl-rowbox > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-box { position: relative; height: calc(var(--row-h) - 7px); display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.pl-box > .ms-chip { flex: 1 1 0; min-height: 0; max-height: 64px; margin: 0; padding: 2px 5px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; container-type: size; }
+.pl-box > .ms-chip .ms-chip-title { font-size: 12px; }
+.pl-box > .ms-chip .ms-chip-meta { margin-top: 1px; }
+@container (max-height: 30px) { .ms-chip-meta { display: none; } }
+@container (max-width: 70px) { .ms-chip-title svg { display: none; } }
+.pl-more { position: absolute; top: 1px; right: 1px; z-index: 1; height: 16px; min-width: 22px; padding: 0 5px; border: 0; border-radius: 8px; background: var(--link); color: #fff; font: inherit; font-size: 11px; font-weight: 700; line-height: 16px; cursor: pointer; box-shadow: 0 0 0 2px #fff; }
+.pl-more:hover { filter: brightness(1.1); }
+.pl-box:has(.pl-more) > .ms-chip:first-child .ms-chip-title { padding-right: 22px; }
