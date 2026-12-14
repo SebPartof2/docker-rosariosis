@@ -6,7 +6,9 @@
  * Credits come from RosarioSIS itself: posted grades (student_report_card_grades,
  * CREDIT_EARNED), including transfer and older grades typed in Grades > Edit
  * Report Card Grades. Courses the student is scheduled in now count as in progress
- * for the credits not posted yet.
+ * for the credits not posted yet, and so do requested courses (Scheduling >
+ * Requests, this school year and later) the student is not scheduled in, for the
+ * course's credit hours.
  *
  * - A section's credits are counted once: RosarioSIS splits them across the
  *   marking periods that post grades (credit(): a 1.0 full year course earns 0.25
@@ -1254,7 +1256,8 @@ function NextGradAudit( $student_id, $plan_id )
 
 	$courses = _nextGradInstances(
 		issetVal( $data['lines'][ $student_id ], [] ),
-		issetVal( $data['schedule'][ $student_id ], [] )
+		issetVal( $data['schedule'][ $student_id ], [] ),
+		issetVal( $data['requests'][ $student_id ], [] )
 	);
 
 	$can = _nextGradCan();
@@ -1306,7 +1309,8 @@ function _nextGradSummaries( $assigned, $plans, $grades = [], $data = null )
 	{
 		$courses = _nextGradInstances(
 			issetVal( $data['lines'][ $student_id ], [] ),
-			issetVal( $data['schedule'][ $student_id ], [] )
+			issetVal( $data['schedule'][ $student_id ], [] ),
+			issetVal( $data['requests'][ $student_id ], [] )
 		);
 
 		if ( $plan_id && isset( $plans[ $plan_id ] ) )
@@ -1354,11 +1358,11 @@ function _nextGradSummaries( $assigned, $plans, $grades = [], $data = null )
  *
  * @param int[] $student_ids Student IDs.
  *
- * @return array { lines: [ student ID => rows ], schedule: [ student ID => rows ] }
+ * @return array { lines: [ student ID => rows ], schedule: [ student ID => rows ], requests: [ student ID => rows ] }
  */
 function _nextGradLoad( $student_ids )
 {
-	$data = [ 'lines' => [], 'schedule' => [] ];
+	$data = [ 'lines' => [], 'schedule' => [], 'requests' => [] ];
 
 	$student_ids = array_filter( array_map( 'intval', $student_ids ) );
 
@@ -1402,6 +1406,23 @@ function _nextGradLoad( $student_ids )
 		{
 			$data['schedule'][ (int) $row['STUDENT_ID'] ][ (int) $row['COURSE_PERIOD_ID'] ] = $row;
 		}
+
+		// Requested courses, this year and later; credits: the course's credit hours,
+		// else its sections' credits.
+		$requests_RET = DBGet( "SELECT DISTINCT ON (r.STUDENT_ID,r.SYEAR,r.COURSE_ID)
+			r.STUDENT_ID,r.SYEAR,r.COURSE_ID,c.TITLE AS COURSE_TITLE,
+			COALESCE(c.CREDIT_HOURS,(SELECT MAX(cp.CREDITS) FROM course_periods cp WHERE cp.COURSE_ID=c.COURSE_ID)) AS CREDITS
+			FROM schedule_requests r
+			JOIN courses c ON c.COURSE_ID=r.COURSE_ID
+			WHERE r.STUDENT_ID IN (" . $in . ")
+			AND r.SYEAR>='" . UserSyear() . "'
+			AND r.SCHOOL_ID='" . UserSchool() . "'
+			ORDER BY r.STUDENT_ID,r.SYEAR,r.COURSE_ID" );
+
+		foreach ( (array) $requests_RET as $row )
+		{
+			$data['requests'][ (int) $row['STUDENT_ID'] ][] = $row;
+		}
 	}
 
 	return $data;
@@ -1443,11 +1464,12 @@ function _nextGradCategoryGroup( $category )
  *
  * @param array $lines    Posted grades (_nextGradLoad()).
  * @param array $schedule This year's classes (_nextGradLoad()).
+ * @param array $requests Requested courses (_nextGradLoad()).
  *
  * @return array [ { key, courseTitle, syear, otherSchool, term, letter, earned, attempted, inProgress,
  *                   groupId, tagIds, source, state, countedEarned, countedInProgress } ]
  */
-function _nextGradInstances( $lines, $schedule )
+function _nextGradInstances( $lines, $schedule, $requests = [] )
 {
 	$instances = [];
 
@@ -1501,6 +1523,37 @@ function _nextGradInstances( $lines, $schedule )
 		$instances[ $key ]['current'] = $class;
 	}
 
+	// Requested courses not scheduled yet: in progress, for the course's credits.
+	$scheduled = [];
+
+	foreach ( $schedule as $class )
+	{
+		$scheduled[ (int) UserSyear() . '-' . (int) $class['COURSE_ID'] ] = true;
+	}
+
+	foreach ( $requests as $request )
+	{
+		$key = 'r' . (int) $request['SYEAR'] . '-' . (int) $request['COURSE_ID'];
+
+		if ( isset( $scheduled[ (int) $request['SYEAR'] . '-' . (int) $request['COURSE_ID'] ] )
+			|| (float) $request['CREDITS'] <= 0 )
+		{
+			continue;
+		}
+
+		$instances[ $key ] = [
+			'key' => $key,
+			'courseTitle' => ParseMLField( $request['COURSE_TITLE'] ),
+			'syear' => (int) $request['SYEAR'],
+			'schoolId' => (int) UserSchool(),
+			'courseId' => (int) $request['COURSE_ID'],
+			'category' => '',
+			'lines' => [],
+			'current' => null,
+			'request' => $request,
+		];
+	}
+
 	$courses = [];
 
 	foreach ( $instances as $instance )
@@ -1518,7 +1571,8 @@ function _nextGradInstances( $lines, $schedule )
 			$attempted += (float) $line['CREDIT_ATTEMPTED'];
 		}
 
-		$in_progress = $instance['current'] ? max( 0, (float) $instance['current']['CREDITS'] - $attempted ) : 0;
+		$in_progress = $instance['current'] ? max( 0, (float) $instance['current']['CREDITS'] - $attempted ) :
+			( ! empty( $instance['request'] ) ? (float) $instance['request']['CREDITS'] : 0 );
 
 		if ( $attempted <= 0 && $in_progress <= 0 )
 		{
@@ -1572,12 +1626,14 @@ function _nextGradInstances( $lines, $schedule )
 				( count( $counted ) > 1 ?
 					implode( ', ', array_map( function( $line ) { return $line['MP_SHORT'] ?: $line['MP_TITLE']; }, $counted ) ) :
 					( $last['MP_TITLE'] ?: $last['MP_SHORT'] ) ) :
-				(string) ( $instance['current']['MP_TITLE'] ?: $instance['current']['MP_SHORT'] ),
+				( ! empty( $instance['request'] ) ? 'Requested' :
+					(string) ( $instance['current']['MP_TITLE'] ?: $instance['current']['MP_SHORT'] ) ),
 			'letter' => $last ? (string) $last['GRADE_LETTER'] : null,
 			'earned' => round( $earned, 2 ),
 			'attempted' => round( $attempted, 2 ),
 			'inProgress' => round( $in_progress, 2 ),
 			'current' => (bool) $instance['current'],
+			'requested' => ! empty( $instance['request'] ),
 			'groupId' => $settings['groupId'],
 			'tagIds' => $settings['tagIds'],
 			'repeatable' => $settings['repeatable'],

@@ -1100,7 +1100,7 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
           <h2>Pace</h2>
           <span className="muted">
             Before the final year, a student is on track when credits earned and in progress reach what is expected by the end of their grade. In the final year, every
-            requirement must be met by the current classes.
+            requirement must be met by the current and requested classes.
           </span>
         </div>
         <div className="gr-form" style={{ padding: 0, marginTop: 10 }}>

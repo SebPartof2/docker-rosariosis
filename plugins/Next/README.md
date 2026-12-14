@@ -94,7 +94,8 @@ where it has them:
   Students > Student Info. Tables `next_grad_*` (`graduation.sql`) are created on
   first use. Credits are the posted `student_report_card_grades` of every year and
   school (CREDIT_EARNED), plus this year's classes as in progress (the section's
-  credits not posted yet). `credit()` splits a section's credits across marking
+  credits not posted yet), and requested courses (Scheduling > Requests, this
+  year and later) not scheduled yet, in progress for the course's credit hours. `credit()` splits a section's credits across marking
   periods, so each section counts its year grade, else each semester grade, else
   that semester's quarter grades; progress periods never count. A course's group,
   tags and "repeatable" are stored by course ID and carry to the same course in
@@ -116,7 +117,7 @@ where it has them:
   optional credits expected by the end of each grade, else an even share per
   year): before the final year a student is behind when credits earned and in
   progress fall under the pace, and unmet requirements are "to do"; in the
-  final year, behind when a requirement stays short even if every current class
+  final year, behind when a requirement stays short even if every current and requested class
   is passed.
 
 - Graduation Report (Graduation > Graduation Report): the 8th or 12th grade

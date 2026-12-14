@@ -41,10 +41,10 @@ function PaceNote({ a }: { a: NonNullable<GradAudit['audit']> }) {
     const when = p.grade ? `Final year (grade ${p.grade})` : 'Judged as the final year';
     return a.status === 'behind' && a.short.length > 0 ? (
       <p className="hint warn">
-        {when}: short even if every current class is passed: {a.short.join(', ')}.
+        {when}: short even if every current and requested class is passed: {a.short.join(', ')}.
       </p>
     ) : (
-      <p className="hint">{when}: on track to finish if every current class is passed.</p>
+      <p className="hint">{when}: on track to finish if every current and requested class is passed.</p>
     );
   }
   const have = a.earned + a.inProgress;
@@ -52,7 +52,7 @@ function PaceNote({ a }: { a: NonNullable<GradAudit['audit']> }) {
   return (
     <>
       <p className={a.status === 'behind' ? 'hint warn' : 'hint'}>
-        {pace}; {cr(have)} with current classes{a.status === 'behind' ? `, ${cr((p.expected ?? 0) - have)} behind pace` : ''}.
+        {pace}; {cr(have)} with current and requested classes{a.status === 'behind' ? `, ${cr((p.expected ?? 0) - have)} behind pace` : ''}.
       </p>
       {a.short.length > 0 && <p className="hint">Still to take before graduation: {a.short.join(', ')}.</p>}
     </>
@@ -344,7 +344,7 @@ export function StudentGraduation({ studentId, plan }: { studentId: number; plan
       <div className="panel" style={{ marginTop: 12 }}>
         <div className="gr-h">
           <h2>Courses</h2>
-          <span className="muted">Posted grades of every year, and this year's classes. Credits not posted yet are in progress.</span>
+          <span className="muted">Posted grades of every year, this year's classes and requested courses. Credits not posted yet are in progress.</span>
         </div>
         {data.courses.length ? (
           <table className="list gr-courses">
@@ -367,6 +367,7 @@ export function StudentGraduation({ studentId, plan }: { studentId: number; plan
                   <td>
                     {c.courseTitle}
                     {c.otherSchool && <span className="tag">Other school</span>}
+                    {c.requested && <span className="tag">Requested</span>}
                   </td>
                   <td className="hide-sm muted">{c.term}</td>
                   <td>{c.letter ?? <span className="muted">—</span>}</td>

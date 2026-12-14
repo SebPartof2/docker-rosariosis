@@ -1156,6 +1156,8 @@ export interface GradAuditCourse {
   attempted: number;
   inProgress: number;
   current: boolean;
+  /** Requested in Scheduling > Requests, not scheduled yet: its credits are in progress. */
+  requested?: boolean;
   groupId: number | null;
   tagIds: number[];
   repeatable: boolean;
