@@ -15,6 +15,8 @@
  *   A row with GROUP_ID NULL: no group (counts as an elective).
  * - next_grad_plans: diploma plans. REQUIREMENTS is JSON:
  *   [ { id, title, kind: groups|electives, credits, groupIds, subs: [ { id, title, credits, tagIds } ] } ]
+ *   PACE is JSON: { finalGradeId (null: the school's last grade level), years,
+ *   checkpoints: { grade level ID: credits expected by the end of that grade } }.
  * - next_grad_students: the plan each student follows, assigned by hand.
  */
 
@@ -58,6 +60,7 @@ CREATE TABLE IF NOT EXISTS next_grad_plans (
 	description text,
 	total_credits numeric(6,2) NOT NULL DEFAULT 0,
 	requirements text NOT NULL DEFAULT '[]',
+	pace text,
 	created_by integer,
 	created_at timestamp DEFAULT current_timestamp,
 	updated_by integer,

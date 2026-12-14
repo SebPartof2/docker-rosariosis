@@ -20,10 +20,16 @@
  *   the same title, else the group whose code or title is their Credit Category.
  * - Retaking a course that is not repeatable (same rollover chain, or same
  *   title): only the attempt with the most credits counts, earned credits first.
- * - Credits fill the requirement of their group, in plan order; credits beyond a
- *   requirement, and credits with no requirement, go to Electives (if the plan has
- *   one), else count only toward the total. Subrequirements (by tag) are checked
+ * - Requirements fill in plan order, each from the credits still free: a group
+ *   requirement takes courses of its groups, a tag requirement courses with one of
+ *   its tags. Credits beyond a requirement, and credits no requirement took, go to
+ *   Electives (if the plan has one), else count only toward the total. Subrequirements (by tag) are checked
  *   inside their requirement; one course's credits serve one subrequirement.
+ * - Status follows the student's grade level (the plan's pace): in the plan's
+ *   final year, behind when a requirement stays short even if every current class
+ *   is passed; before it, behind when credits earned and in progress stay under
+ *   the credits expected by the end of the student's grade (the plan's checkpoint
+ *   for that grade, else an even share of the total per year).
  *
  * Permissions: Students > Student Info and Grades > Student Grades to see audits;
  * editing Grades > Grading Scales for groups, tags, course settings and plans;
@@ -46,12 +52,19 @@ function NextGradInstall()
 
 	$done = true;
 
-	if ( DBGetOne( "SELECT 1 WHERE to_regclass('next_grad_students') IS NOT NULL" ) )
+	if ( ! DBGetOne( "SELECT 1 WHERE to_regclass('next_grad_students') IS NOT NULL" ) )
 	{
+		DBQuery( file_get_contents( __DIR__ . '/../graduation.sql' ) );
+
 		return;
 	}
 
-	DBQuery( file_get_contents( __DIR__ . '/../graduation.sql' ) );
+	// Added later: the plan's pace (status by grade level).
+	if ( ! DBGetOne( "SELECT 1 FROM information_schema.columns
+		WHERE table_name='next_grad_plans' AND column_name='pace'" ) )
+	{
+		DBQuery( "ALTER TABLE next_grad_plans ADD COLUMN pace text" );
+	}
 }
 
 /**
@@ -164,7 +177,7 @@ function _nextGradPlans( $id = 0 )
 {
 	$plans = [];
 
-	$rows = DBGet( "SELECT p.ID,p.TITLE,p.DESCRIPTION,p.TOTAL_CREDITS,p.REQUIREMENTS,p.UPDATED_AT,
+	$rows = DBGet( "SELECT p.ID,p.TITLE,p.DESCRIPTION,p.TOTAL_CREDITS,p.REQUIREMENTS,p.PACE,p.UPDATED_AT,
 		(SELECT COUNT(1) FROM next_grad_students gs WHERE gs.PLAN_ID=p.ID) AS STUDENTS
 		FROM next_grad_plans p
 		WHERE p.SCHOOL_ID='" . UserSchool() . "'" .
@@ -181,6 +194,7 @@ function _nextGradPlans( $id = 0 )
 			'description' => (string) $row['DESCRIPTION'],
 			'totalCredits' => (float) $row['TOTAL_CREDITS'],
 			'requirements' => is_array( $requirements ) ? $requirements : [],
+			'pace' => _nextGradPaceClean( json_decode( (string) $row['PACE'], true ), false ),
 			'students' => (int) $row['STUDENTS'],
 			'updatedAt' => $row['UPDATED_AT'],
 		];
@@ -206,6 +220,151 @@ function _nextGradPlan( $id )
 	}
 
 	return reset( $plans );
+}
+
+/**
+ * Grade levels of the school, in order
+ *
+ * @return array [ ID => { id, title, shortName } ]
+ */
+function _nextGradGradeLevels()
+{
+	static $levels = null;
+
+	if ( $levels === null )
+	{
+		$levels = [];
+
+		foreach ( (array) DBGet( "SELECT ID,TITLE,SHORT_NAME FROM school_gradelevels
+			WHERE SCHOOL_ID='" . UserSchool() . "'
+			ORDER BY SORT_ORDER IS NULL,SORT_ORDER,TITLE" ) as $row )
+		{
+			$levels[ (int) $row['ID'] ] = [ 'id' => (int) $row['ID'], 'title' => $row['TITLE'], 'shortName' => (string) $row['SHORT_NAME'] ];
+		}
+	}
+
+	return $levels;
+}
+
+/**
+ * A plan's pace, checked: final grade level, years, credits expected by the end of grades
+ *
+ * @param mixed $pace   { finalGradeId, years, checkpoints: { grade ID: credits } }
+ * @param bool  $strict Answer 400 on a bad value (saving), else drop it (reading).
+ *
+ * @return array { finalGradeId: ID or null (the last grade level), years, checkpoints }
+ */
+function _nextGradPaceClean( $pace, $strict = true )
+{
+	$pace = is_array( $pace ) ? $pace : [];
+
+	$levels = _nextGradGradeLevels();
+
+	$bad = function( $field ) use ( $strict )
+	{
+		if ( $strict )
+		{
+			NextApiSend( 400, [ 'error' => 'bad_field', 'field' => $field ] );
+		}
+	};
+
+	$final_id = (int) issetVal( $pace['finalGradeId'], 0 );
+
+	if ( $final_id && ! isset( $levels[ $final_id ] ) )
+	{
+		$bad( 'finalGradeId' );
+
+		$final_id = 0;
+	}
+
+	$years = (int) issetVal( $pace['years'], 4 );
+
+	if ( $years < 1 || $years > 8 )
+	{
+		$bad( 'years' );
+
+		$years = 4;
+	}
+
+	$checkpoints = [];
+
+	foreach ( (array) issetVal( $pace['checkpoints'], [] ) as $grade_id => $credits )
+	{
+		if ( $credits === null || $credits === '' )
+		{
+			continue;
+		}
+
+		$credits = _nextGradCredits( $credits );
+
+		if ( ! isset( $levels[ (int) $grade_id ] ) || $credits === null )
+		{
+			$bad( 'checkpoints' );
+
+			continue;
+		}
+
+		$checkpoints[ (string) (int) $grade_id ] = $credits;
+	}
+
+	return [
+		'finalGradeId' => $final_id ?: null,
+		'years' => $years,
+		'checkpoints' => (object) $checkpoints,
+	];
+}
+
+/**
+ * Where a student of a grade level is in a plan
+ *
+ * @param array    $plan     Plan (_nextGradPlans()).
+ * @param int|null $grade_id Student's grade level; null: unknown (judged as in the final year).
+ *
+ * @return array { year, years, final, gradeId, grade, finalGrade, expected (null in the final year) }
+ */
+function _nextGradPace( $plan, $grade_id )
+{
+	$levels = _nextGradGradeLevels();
+
+	$order = array_flip( array_keys( $levels ) );
+
+	$pace = $plan['pace'];
+
+	$years = $pace['years'];
+
+	$final_id = $pace['finalGradeId'] && isset( $order[ $pace['finalGradeId'] ] ) ?
+		$pace['finalGradeId'] :
+		( $levels ? array_key_last( $levels ) : 0 );
+
+	$year = $years;
+
+	if ( $grade_id && isset( $order[ $grade_id ] ) && isset( $order[ $final_id ] ) )
+	{
+		$year = min( $years, $years - ( $order[ $final_id ] - $order[ $grade_id ] ) );
+	}
+
+	$final = $year >= $years;
+
+	$expected = null;
+
+	if ( ! $final )
+	{
+		$checkpoints = (array) $pace['checkpoints'];
+
+		$expected = isset( $checkpoints[ (string) $grade_id ] ) ?
+			(float) $checkpoints[ (string) $grade_id ] :
+			round( max( 0, $plan['totalCredits'] * $year / $years ), 2 );
+	}
+
+	return [
+		'year' => $year,
+		'years' => $years,
+		'final' => $final,
+		'gradeId' => $grade_id ?: null,
+		'grade' => $grade_id && isset( $levels[ $grade_id ] ) ? $levels[ $grade_id ]['shortName'] : null,
+		'finalGrade' => isset( $levels[ $final_id ] ) ? $levels[ $final_id ]['shortName'] : null,
+		'expected' => $expected,
+	];
 }
 
 /**
@@ -383,6 +542,7 @@ function NextGradSetup()
 			];
 		}, _nextGradPlans() ) ),
 		'subjects' => array_values( $subjects ),
+		'gradeLevels' => array_values( _nextGradGradeLevels() ),
 		'courses' => $courses,
 		'canSetup' => $can['setup'],
 		'canAssign' => $can['assign'],
@@ -534,6 +694,8 @@ function _nextGradForget( $key, $ids )
 				continue;
 			}
 
+			$requirement['tagIds'] = array_values( array_diff( _nextGradIds( issetVal( $requirement['tagIds'], [] ) ), $ids ) );
+
 			foreach ( $requirement['subs'] as &$sub )
 			{
 				$sub['tagIds'] = array_values( array_diff( _nextGradIds( issetVal( $sub['tagIds'], [] ) ), $ids ) );
@@ -643,6 +805,7 @@ function NextGradPlanGet( $id )
 		'plan' => _nextGradPlan( $id ),
 		'groups' => _nextGradGroups(),
 		'tags' => _nextGradTags(),
+		'gradeLevels' => array_values( _nextGradGradeLevels() ),
 		'canSetup' => $can['setup'],
 	];
 }
@@ -653,7 +816,7 @@ function NextGradPlanGet( $id )
  * Rules: a group serves one requirement; at most one Electives requirement;
  * a subrequirement needs at least one tag.
  *
- * @param array $body { id?, title, description, totalCredits, requirements }
+ * @param array $body { id?, title, description, totalCredits, requirements, pace }
  *
  * @return array { plan }
  */
@@ -684,11 +847,14 @@ function NextGradPlanSave( $body )
 
 	$requirements = _nextGradRequirementsClean( issetVal( $body['requirements'], [] ) );
 
+	$pace = _nextGradPaceClean( issetVal( $body['pace'], [] ) );
+
 	$columns = [
 		'TITLE' => NextApiText( $title, 100 ),
 		'DESCRIPTION' => NextApiText( (string) issetVal( $body['description'], '' ), 2000 ),
 		'TOTAL_CREDITS' => $total,
 		'REQUIREMENTS' => DBEscapeString( json_encode( $requirements ) ),
+		'PACE' => DBEscapeString( json_encode( $pace ) ),
 		'UPDATED_BY' => User( 'STAFF_ID' ),
 	];
 
@@ -758,7 +924,7 @@ function _nextGradRequirementsClean( $requirements )
 
 		$credits = _nextGradCredits( issetVal( $requirement['credits'] ) );
 
-		if ( $title === '' || ! in_array( $kind, [ 'groups', 'electives' ], true ) || ! $credits )
+		if ( $title === '' || ! in_array( $kind, [ 'groups', 'tags', 'electives' ], true ) || ! $credits )
 		{
 			$bad( 'requirements', [ 'index' => $index ] );
 		}
@@ -768,6 +934,18 @@ function _nextGradRequirementsClean( $requirements )
 		if ( $kind === 'groups' && ! $group_ids )
 		{
 			NextApiSend( 400, [ 'error' => 'requirement_needs_group', 'index' => $index ] );
+		}
+
+		$req_tag_ids = $kind === 'tags' ? _nextGradIds( issetVal( $requirement['tagIds'], [] ) ) : [];
+
+		if ( $kind === 'tags' && ! $req_tag_ids )
+		{
+			NextApiSend( 400, [ 'error' => 'requirement_needs_tag', 'index' => $index ] );
+		}
+
+		if ( array_diff_key( array_flip( $req_tag_ids ), $tags ) )
+		{
+			$bad( 'requirements', [ 'index' => $index ] );
 		}
 
 		foreach ( $group_ids as $group_id )
@@ -836,6 +1014,7 @@ function _nextGradRequirementsClean( $requirements )
 			'kind' => $kind,
 			'credits' => $credits,
 			'groupIds' => $group_ids,
+			'tagIds' => $req_tag_ids,
 			'subs' => $clean_subs,
 		];
 	}
@@ -905,7 +1084,7 @@ function NextGradStudents( $grade_id, $plan_id, $query )
 	}
 
 	$students_RET = DBGet( "SELECT s.STUDENT_ID,s.FIRST_NAME,s.LAST_NAME,s.MIDDLE_NAME,s.NAME_SUFFIX,
-		gl.SHORT_NAME AS GRADE_SHORT,gs.PLAN_ID
+		gl.SHORT_NAME AS GRADE_SHORT,ssm.GRADE_ID,gs.PLAN_ID
 		FROM students s
 		JOIN student_enrollment ssm ON ssm.STUDENT_ID=s.STUDENT_ID
 			AND ssm.SYEAR='" . UserSyear() . "'
@@ -923,12 +1102,16 @@ function NextGradStudents( $grade_id, $plan_id, $query )
 
 	$assigned = [];
 
+	$grades = [];
+
 	foreach ( (array) $students_RET as $row )
 	{
 		$assigned[ (int) $row['STUDENT_ID'] ] = $row['PLAN_ID'] ? (int) $row['PLAN_ID'] : 0;
+
+		$grades[ (int) $row['STUDENT_ID'] ] = $row['GRADE_ID'] ? (int) $row['GRADE_ID'] : null;
 	}
 
-	$summaries = _nextGradSummaries( $assigned, $plans );
+	$summaries = _nextGradSummaries( $assigned, $plans, $grades );
 
 	$can = _nextGradCan();
 
@@ -1034,6 +1217,13 @@ function NextGradAudit( $student_id, $plan_id )
 		NextApiSend( 404, [ 'error' => 'student_not_found' ] );
 	}
 
+	$grade_id = (int) DBGetOne( "SELECT GRADE_ID FROM student_enrollment
+		WHERE STUDENT_ID='" . (int) $student_id . "'
+		AND SYEAR='" . UserSyear() . "'
+		AND SCHOOL_ID='" . UserSchool() . "'
+		ORDER BY START_DATE DESC
+		LIMIT 1" );
+
 	$assigned_id = (int) DBGetOne( "SELECT PLAN_ID FROM next_grad_students
 		WHERE STUDENT_ID='" . (int) $student_id . "'
 		AND SCHOOL_ID='" . UserSchool() . "'" );
@@ -1082,7 +1272,7 @@ function NextGradAudit( $student_id, $plan_id )
 		'groups' => _nextGradGroups(),
 		'tags' => _nextGradTags(),
 		'courses' => $courses,
-		'audit' => $plan ? _nextGradAllocate( $plan, $courses ) : null,
+		'audit' => $plan ? _nextGradAllocate( $plan, $courses, $grade_id ?: null ) : null,
 		'today' => DBDate(),
 		'canAssign' => $can['assign'],
 		'canSetup' => $can['setup'],
@@ -1094,10 +1284,11 @@ function NextGradAudit( $student_id, $plan_id )
  *
  * @param array $assigned [ student ID => plan ID or 0 ]
  * @param array $plans    _nextGradPlans()
+ * @param array $grades   [ student ID => grade level ID ]
  *
- * @return array [ student ID => { earned, inProgress, required, status, short } ]
+ * @return array [ student ID => { earned, inProgress, required, status, short, pace } ]
  */
-function _nextGradSummaries( $assigned, $plans )
+function _nextGradSummaries( $assigned, $plans, $grades = [] )
 {
 	$summaries = [];
 
@@ -1112,7 +1303,7 @@ function _nextGradSummaries( $assigned, $plans )
 
 		if ( $plan_id && isset( $plans[ $plan_id ] ) )
 		{
-			$audit = _nextGradAllocate( $plans[ $plan_id ], $courses );
+			$audit = _nextGradAllocate( $plans[ $plan_id ], $courses, issetVal( $grades[ $student_id ] ) );
 
 			$summaries[ $student_id ] = [
 				'earned' => $audit['earned'],
@@ -1120,6 +1311,7 @@ function _nextGradSummaries( $assigned, $plans )
 				'required' => $audit['required'],
 				'status' => $audit['status'],
 				'short' => $audit['short'],
+				'pace' => $audit['pace'],
 			];
 
 			continue;
@@ -1142,6 +1334,7 @@ function _nextGradSummaries( $assigned, $plans )
 			'required' => null,
 			'status' => 'no_plan',
 			'short' => [],
+			'pace' => null,
 		];
 	}
 
@@ -1502,15 +1695,16 @@ function _nextGradCountedLines( $lines )
  * Fill a plan's requirements with a student's credits
  *
  * @param array $plan    Plan (_nextGradPlans()).
- * @param array $courses _nextGradInstances()
+ * @param array    $courses  _nextGradInstances()
+ * @param int|null $grade_id Student's grade level (_nextGradPace()).
  *
- * @return array { required, earned, inProgress, needed, status, short, requirements, extra }
+ * @return array { required, earned, inProgress, needed, status, short, pace, requirements, extra }
+ *               short: requirements not covered even if every current class is passed.
+ *               Before the plan's final year, such requirements are "not_yet", not "short".
  */
-function _nextGradAllocate( $plan, $courses )
+function _nextGradAllocate( $plan, $courses, $grade_id = null )
 {
 	$epsilon = 0.0001;
-
-	$requirement_of_group = [];
 
 	$electives_index = null;
 
@@ -1519,37 +1713,17 @@ function _nextGradAllocate( $plan, $courses )
 		if ( $requirement['kind'] === 'electives' )
 		{
 			$electives_index = $index;
-
-			continue;
-		}
-
-		foreach ( $requirement['groupIds'] as $group_id )
-		{
-			$requirement_of_group[ $group_id ] = $index;
 		}
 	}
 
-	// Credits of each course: earned, in progress.
-	$pieces_of = [];
-
-	$overflow = [];
+	// Credits still free of each course: earned, in progress.
+	$free = [];
 
 	foreach ( $courses as $i => $course )
 	{
-		if ( $course['countedEarned'] <= 0 && $course['countedInProgress'] <= 0 )
+		if ( $course['countedEarned'] > 0 || $course['countedInProgress'] > 0 )
 		{
-			continue;
-		}
-
-		$piece = [ 'i' => $i, 'e' => $course['countedEarned'], 'p' => $course['countedInProgress'] ];
-
-		if ( $course['groupId'] && isset( $requirement_of_group[ $course['groupId'] ] ) )
-		{
-			$pieces_of[ $requirement_of_group[ $course['groupId'] ] ][] = $piece;
-		}
-		else
-		{
-			$overflow[] = $piece;
+			$free[ $i ] = [ 'i' => $i, 'e' => $course['countedEarned'], 'p' => $course['countedInProgress'] ];
 		}
 	}
 
@@ -1685,14 +1859,38 @@ function _nextGradAllocate( $plan, $courses )
 			continue;
 		}
 
-		$pieces = issetVal( $pieces_of[ $index ], [] );
+		$group_ids = issetVal( $requirement['groupIds'], [] );
+
+		$tag_ids = issetVal( $requirement['tagIds'], [] );
+
+		// The free credits of the requirement's courses: of its groups, or with one of its tags.
+		$pieces = array_values( array_filter( $free, function( $piece ) use ( $courses, $requirement, $group_ids, $tag_ids )
+		{
+			$course = $courses[ $piece['i'] ];
+
+			return $requirement['kind'] === 'tags' ?
+				(bool) array_intersect( $course['tagIds'], $tag_ids ) :
+				$course['groupId'] && in_array( $course['groupId'], $group_ids );
+		} ) );
 
 		$result = $fill( $pieces, $requirement['credits'] );
 
-		$overflow = array_merge( $overflow, $result['left'] );
+		foreach ( $result['items'] as $i => $item )
+		{
+			$free[ $i ]['e'] -= issetVal( $item['e'], 0 );
+
+			$free[ $i ]['p'] -= issetVal( $item['p'], 0 );
+
+			if ( $free[ $i ]['e'] <= $epsilon && $free[ $i ]['p'] <= $epsilon )
+			{
+				unset( $free[ $i ] );
+			}
+		}
 
 		$results[ $index ] = [ 'result' => $result, 'subs' => $subs( $requirement, $pieces ) ];
 	}
+
+	$overflow = array_values( $free );
 
 	$extra = $overflow;
 
@@ -1740,7 +1938,8 @@ function _nextGradAllocate( $plan, $courses )
 			'title' => $requirement['title'],
 			'kind' => $requirement['kind'],
 			'credits' => (float) $requirement['credits'],
-			'groupIds' => $requirement['groupIds'],
+			'groupIds' => issetVal( $requirement['groupIds'], [] ),
+			'tagIds' => issetVal( $requirement['tagIds'], [] ),
 			'earned' => round( $result['earned'], 2 ),
 			'inProgress' => round( $result['inProgress'], 2 ),
 			'needed' => round( max( 0, $requirement['credits'] - $result['earned'] - $result['inProgress'] ), 2 ),
@@ -1770,6 +1969,42 @@ function _nextGradAllocate( $plan, $courses )
 		$short[] = 'Total credits';
 	}
 
+	$pace = _nextGradPace( $plan, $grade_id );
+
+	if ( $all_met && $total_state === 'met' )
+	{
+		$overall = 'complete';
+	}
+	elseif ( $pace['final'] )
+	{
+		$overall = $all_on_track && $total_state !== 'short' ? 'on_track' : 'behind';
+	}
+	else
+	{
+		// Before the final year: credits so far against the pace.
+		$overall = $earned + $in_progress + $epsilon >= $pace['expected'] ? 'on_track' : 'behind';
+
+		// Not taken yet is no shortfall before the final year.
+		$not_yet = function( $part )
+		{
+			if ( $part['status'] === 'short' )
+			{
+				$part['status'] = 'not_yet';
+			}
+
+			return $part;
+		};
+
+		foreach ( $requirements as &$requirement )
+		{
+			$requirement = $not_yet( $requirement );
+
+			$requirement['subs'] = array_map( $not_yet, $requirement['subs'] );
+		}
+
+		unset( $requirement );
+	}
+
 	$extra_items = [];
 
 	foreach ( $extra as $piece )
@@ -1782,9 +2017,9 @@ function _nextGradAllocate( $plan, $courses )
 		'earned' => round( $earned, 2 ),
 		'inProgress' => round( $in_progress, 2 ),
 		'needed' => round( max( 0, $total - $earned - $in_progress ), 2 ),
-		'status' => $all_met && $total_state === 'met' ? 'complete' :
-			( $all_on_track && $total_state !== 'short' ? 'on_track' : 'behind' ),
+		'status' => $overall,
 		'short' => $short,
+		'pace' => $pace,
 		'requirements' => $requirements,
 		'extra' => $items( $extra_items ),
 	];

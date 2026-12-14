@@ -98,10 +98,17 @@ where it has them:
   course with the same title, else the group whose code (10 characters) or title
   is their Credit Category. A course retaken without being repeatable (same
   rollover chain or same title) counts once: the attempt with the most credits,
-  earned first. Credits fill the requirement that uses their group, in plan
-  order; the rest goes to Electives, else to the total only. Subrequirements
-  count the requirement's credits from courses with one of their tags, each
-  credit serving one subrequirement.
+  earned first. Requirements fill in plan order from the credits still free: a
+  group requirement takes its groups' courses, a tag requirement courses with
+  one of its tags; the rest goes to Electives, else to the total only.
+  Subrequirements count the requirement's credits from courses with one of
+  their tags, each credit serving one subrequirement. Status follows the
+  student's grade level through the plan's pace (final grade level, years,
+  optional credits expected by the end of each grade, else an even share per
+  year): before the final year a student is behind when credits earned and in
+  progress fall under the pace, and unmet requirements are "to do"; in the
+  final year, behind when a requirement stays short even if every current class
+  is passed.
 
 - First login: `ProgramFunctions/FirstLogin.fnc.php`. When RosarioSIS would
   show its first-login form after sign-in (Force password change on first login,

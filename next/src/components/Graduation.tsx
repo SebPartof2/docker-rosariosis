@@ -20,6 +20,7 @@ const PART: Record<GradPartStatus, [string, string]> = {
   met: ['Met', 'gr-ok'],
   in_progress: ['In progress', 'gr-track'],
   short: ['Short', 'gr-behind'],
+  not_yet: ['To do', 'gr-none'],
 };
 
 export function GradStatusChip({ status }: { status: GradStatus }) {
@@ -30,6 +31,32 @@ export function GradStatusChip({ status }: { status: GradStatus }) {
 function PartChip({ status }: { status: GradPartStatus }) {
   const [label, cls] = PART[status];
   return <span className={`gr-chip ${cls}`}>{label}</span>;
+}
+
+/** Where the student stands for their grade level. */
+function PaceNote({ a }: { a: NonNullable<GradAudit['audit']> }) {
+  const p = a.pace;
+  if (a.status === 'complete') return null;
+  if (p.final) {
+    const when = p.grade ? `Final year (grade ${p.grade})` : 'Judged as the final year';
+    return a.status === 'behind' && a.short.length > 0 ? (
+      <p className="hint warn">
+        {when}: short even if every current class is passed: {a.short.join(', ')}.
+      </p>
+    ) : (
+      <p className="hint">{when}: on track to finish if every current class is passed.</p>
+    );
+  }
+  const have = a.earned + a.inProgress;
+  const pace = `Year ${p.year} of ${p.years}${p.grade ? ` (grade ${p.grade})` : ''}: ${cr(p.expected)} credits expected by the end of the year`;
+  return (
+    <>
+      <p className={a.status === 'behind' ? 'hint warn' : 'hint'}>
+        {pace}; {cr(have)} with current classes{a.status === 'behind' ? `, ${cr((p.expected ?? 0) - have)} behind pace` : ''}.
+      </p>
+      {a.short.length > 0 && <p className="hint">Still to take before graduation: {a.short.join(', ')}.</p>}
+    </>
+  );
 }
 
 /** Earned (solid) and in progress (light) out of the required credits. */
@@ -190,7 +217,7 @@ export function StudentGraduation({ studentId, plan }: { studentId: number; plan
               {a.needed > 0 && <span className="gr-need">{cr(a.needed)} more needed</span>}
             </div>
             <GradBar earned={a.earned} inProgress={a.inProgress} required={a.required} />
-            {a.status === 'behind' && a.short.length > 0 && <p className="hint warn">Short even if every current class is passed: {a.short.join(', ')}.</p>}
+            <PaceNote a={a} />
             {data.plan.description && <p className="muted" style={{ margin: '8px 0 0' }}>{data.plan.description}</p>}
           </div>
         )}
@@ -212,7 +239,12 @@ export function StudentGraduation({ studentId, plan }: { studentId: number; plan
             <tbody>
               {a.requirements.map((r) => {
                 const isOpen = !!open[r.id];
-                const groups = r.kind === 'electives' ? 'Credits beyond the other requirements, and courses with no group' : r.groupIds.map(groupName).join(', ');
+                const groups =
+                  r.kind === 'electives'
+                    ? 'Credits no other requirement took'
+                    : r.kind === 'tags'
+                      ? `Courses tagged ${tagNames(r.tagIds)}`
+                      : r.groupIds.map(groupName).join(', ');
                 return (
                   <Fragment key={r.id}>
                     <tr className="clickable" onClick={() => toggle(r.id)}>

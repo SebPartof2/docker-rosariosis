@@ -3,9 +3,12 @@ import {
   ApiError,
   gradApi,
   type GradCourse,
+  type GradGradeLevel,
   type GradGroup,
+  type GradPaceSettings,
   type GradPlan,
   type GradRequirement,
+  type GradRequirementKind,
   type GradSub,
   type GradSetup,
   type GradStudents,
@@ -33,7 +36,8 @@ const ERRORS: Record<string, string> = {
   duplicate_title: 'Two entries have the same name.',
   group_used_twice: 'A credit group can serve only one requirement.',
   electives_twice: 'A plan has at most one Electives requirement.',
-  requirement_needs_group: 'Each requirement needs at least one credit group.',
+  requirement_needs_group: 'Each credit group requirement needs at least one credit group.',
+  requirement_needs_tag: 'Each tag requirement needs at least one tag.',
   subrequirement_needs_tag: 'Each subrequirement needs at least one tag.',
   bad_field: 'Something is missing or not valid: check names and credits.',
   plan_not_found: 'This plan no longer exists.',
@@ -98,6 +102,7 @@ function PlansTab({ data, onChange }: { data: GradSetup; onChange: (d: GradSetup
         title: `Copy of ${plan.title}`.slice(0, 100),
         description: plan.description,
         totalCredits: plan.totalCredits,
+        pace: plan.pace,
         requirements: plan.requirements.map((r) => ({ ...r, id: undefined, subs: r.subs.map((s) => ({ ...s, id: undefined })) })),
       });
       navigate(`/graduation/plans/${copy.plan.id}`);
@@ -683,7 +688,15 @@ function StudentsTab({ grade, plan, q }: { grade?: number; plan?: number; q: str
                   {s.required !== null && <span className="muted"> / {cr(s.required)}</span>}
                   {s.inProgress > 0 && <div className="hint">+{cr(s.inProgress)} in progress</div>}
                 </td>
-                <td title={s.short.length ? `Short: ${s.short.join(', ')}` : undefined}>
+                <td
+                  title={
+                    s.pace && !s.pace.final
+                      ? `Year ${s.pace.year} of ${s.pace.years}: ${cr(s.pace.expected)} credits expected by the end of the year`
+                      : s.short.length
+                        ? `Short: ${s.short.join(', ')}`
+                        : undefined
+                  }
+                >
                   <GradStatusChip status={s.status} />
                 </td>
               </tr>
@@ -703,12 +716,15 @@ function StudentsTab({ grade, plan, q }: { grade?: number; plan?: number; q: str
 
 type EditReq = Omit<GradRequirement, 'subs'> & { key: number; subs: (GradSub & { key: number })[] };
 
-const blankPlan = { title: '', description: '', totalCredits: 0 };
+const blankPace: GradPaceSettings = { finalGradeId: null, years: 4, checkpoints: {} };
+
+const blankPlan = { title: '', description: '', totalCredits: 0, pace: blankPace };
 
 /** Create or edit a plan: requirements in order, each with its groups and subrequirements. */
 export function GradPlanEditorPage({ planId }: { planId: number }) {
   const [groups, setGroups] = useState<GradGroup[]>([]);
   const [tags, setTags] = useState<GradTag[]>([]);
+  const [levels, setLevels] = useState<GradGradeLevel[]>([]);
   const [canEdit, setCanEdit] = useState(false);
   const [head, setHead] = useState(blankPlan);
   const [reqs, setReqs] = useState<EditReq[]>([]);
@@ -722,8 +738,10 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
     JSON.stringify([h, r.map(({ key: _k, subs, ...x }) => ({ ...x, subs: subs.map(({ key: _s, ...y }) => y) }))]);
 
   function fill(plan: GradPlan | null) {
-    const h = plan ? { title: plan.title, description: plan.description, totalCredits: plan.totalCredits } : blankPlan;
-    const r = (plan?.requirements ?? []).map((x) => ({ ...x, key: nextKey++, subs: x.subs.map((s) => ({ ...s, key: nextKey++ })) }));
+    const h = plan
+      ? { title: plan.title, description: plan.description, totalCredits: plan.totalCredits, pace: { ...blankPace, ...plan.pace, checkpoints: { ...plan.pace?.checkpoints } } }
+      : blankPlan;
+    const r = (plan?.requirements ?? []).map((x) => ({ ...x, tagIds: x.tagIds ?? [], key: nextKey++, subs: x.subs.map((s) => ({ ...s, key: nextKey++ })) }));
     setHead(h);
     setReqs(r);
     setSaved(snapshot(h, r));
@@ -735,12 +753,14 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
       ? gradApi.plan(planId).then((d) => {
           setGroups(d.groups);
           setTags(d.tags);
+          setLevels(d.gradeLevels);
           setCanEdit(d.canSetup);
           fill(d.plan);
         })
       : gradApi.setup().then((d) => {
           setGroups(d.groups);
           setTags(d.tags);
+          setLevels(d.gradeLevels);
           setCanEdit(d.canSetup);
           fill(null);
         })
@@ -767,7 +787,7 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
     });
 
   const groupOwner = new Map<number, number>();
-  reqs.forEach((r) => r.groupIds.forEach((g) => groupOwner.set(g, r.key)));
+  reqs.forEach((r) => r.kind === 'groups' && r.groupIds.forEach((g) => groupOwner.set(g, r.key)));
   const hasElectives = reqs.some((r) => r.kind === 'electives');
   const sum = reqs.reduce((s, r) => s + (Number(r.credits) || 0), 0);
   const unused = groups.filter((g) => !groupOwner.has(g.id));
@@ -779,7 +799,13 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
     const subSum = r.subs.reduce((s, x) => s + (Number(x.credits) || 0), 0);
     if (subSum > (Number(r.credits) || 0) + 0.001) checks.push(`${r.title || 'A requirement'}: its subrequirements ask for ${cr(subSum)} credits, more than its ${cr(r.credits)}.`);
   });
-  if (unused.length) checks.push(`Courses in ${unused.map((g) => g.title).join(', ')} serve no requirement: they ${hasElectives ? 'count as electives' : 'count toward the total only'}.`);
+  if (unused.length && !reqs.some((r) => r.kind === 'tags'))
+    checks.push(`Courses in ${unused.map((g) => g.title).join(', ')} serve no requirement: they ${hasElectives ? 'count as electives' : 'count toward the total only'}.`);
+
+  // The plan's grade levels: the last `years` grades up to the final one.
+  const finalIndex = head.pace.finalGradeId ? levels.findIndex((l) => l.id === head.pace.finalGradeId) : levels.length - 1;
+  const paceLevels = finalIndex < 0 ? [] : levels.slice(Math.max(0, finalIndex - head.pace.years + 1), finalIndex + 1);
+  const setPace = (patch: Partial<GradPaceSettings>) => setHead({ ...head, pace: { ...head.pace, ...patch } });
 
   async function save() {
     setBusy(true);
@@ -790,6 +816,7 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
         title: head.title.trim(),
         description: head.description.trim(),
         totalCredits: Number(head.totalCredits) || 0,
+        pace: head.pace,
         requirements: reqs.map(({ key: _k, subs, ...r }) => ({
           ...r,
           title: r.title.trim(),
@@ -814,8 +841,8 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
   if (error && !loaded) return <Page title={title} area={AREA}><div className="notice err">{error}</div></Page>;
   if (!loaded) return <Page title={title} area={AREA}><div className="panel empty">Loading…</div></Page>;
 
-  const addReq = (kind: 'groups' | 'electives') =>
-    setReqs((all) => [...all, { key: nextKey++, title: kind === 'electives' ? 'Electives' : '', kind, credits: 1, groupIds: [], subs: [] }]);
+  const addReq = (kind: GradRequirementKind) =>
+    setReqs((all) => [...all, { key: nextKey++, title: kind === 'electives' ? 'Electives' : '', kind, credits: 1, groupIds: [], tagIds: [], subs: [] }]);
 
   return (
     <Page title={title} area={AREA}>
@@ -825,7 +852,8 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
             <Icon name="chevL" size={18} /> Graduation
           </a>
           <p className="muted">
-            Credits fill the requirement of their course's group, in this order. Credits beyond a requirement, and courses with no group, go to Electives.
+            Requirements fill in this order, each from the credits no requirement above took: a credit group requirement takes its groups' courses, a tag requirement
+            courses with one of its tags. Whatever is left goes to Electives.
             Subrequirements look at the requirement's courses that have one of their tags; one course's credits serve one subrequirement.
             {students > 0 && ` ${students} student${students > 1 ? 's follow' : ' follows'} this plan: changes apply to them at once.`}
           </p>
@@ -856,6 +884,94 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
           <label htmlFor="gp-desc">Description</label>
           <input id="gp-desc" className="input" maxLength={2000} value={head.description} disabled={!canEdit} placeholder="Who follows it: class of 2027 onward, late arrivals…" onChange={(e) => setHead({ ...head, description: e.target.value })} />
         </div>
+      </div>
+
+      <div className="panel pad" style={{ marginTop: 12 }}>
+        <div className="gr-h" style={{ padding: 0 }}>
+          <h2>Pace</h2>
+          <span className="muted">
+            Before the final year, a student is on track when credits earned and in progress reach what is expected by the end of their grade. In the final year, every
+            requirement must be met by the current classes.
+          </span>
+        </div>
+        <div className="gr-form" style={{ padding: 0, marginTop: 10 }}>
+          <div className="field">
+            <label htmlFor="gp-final">Final grade level</label>
+            <select
+              id="gp-final"
+              className="input"
+              value={head.pace.finalGradeId ?? 0}
+              disabled={!canEdit}
+              onChange={(e) => setPace({ finalGradeId: Number(e.target.value) || null })}
+            >
+              <option value={0}>Last grade level{levels.length ? ` (${levels[levels.length - 1].title})` : ''}</option>
+              {levels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.title}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="gp-years">Years</label>
+            <input
+              id="gp-years"
+              className="input"
+              type="number"
+              min={1}
+              max={8}
+              value={head.pace.years}
+              disabled={!canEdit}
+              onChange={(e) => setPace({ years: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })}
+              style={{ width: 80 }}
+            />
+          </div>
+        </div>
+        {paceLevels.length > 1 && (
+          <table className="list compact gr-pace" style={{ marginTop: 10 }}>
+            <thead>
+              <tr>
+                <th>Credits expected by the end of</th>
+                {paceLevels.slice(0, -1).map((l) => (
+                  <th key={l.id} className="num">
+                    {l.title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="muted">Blank: an even share of the total per year</td>
+                {paceLevels.slice(0, -1).map((l, i) => {
+                  const even = Math.round(((head.totalCredits * (i + 1 + head.pace.years - paceLevels.length)) / head.pace.years) * 100) / 100;
+                  const value = head.pace.checkpoints[String(l.id)];
+                  return (
+                    <td key={l.id} className="num">
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        max={200}
+                        step={0.25}
+                        aria-label={`Credits expected by the end of ${l.title}`}
+                        placeholder={cr(even)}
+                        value={value ?? ''}
+                        disabled={!canEdit}
+                        onChange={(e) => {
+                          const checkpoints = { ...head.pace.checkpoints };
+                          if (e.target.value === '') delete checkpoints[String(l.id)];
+                          else checkpoints[String(l.id)] = Number(e.target.value);
+                          setPace({ checkpoints });
+                        }}
+                        style={{ width: 80 }}
+                      />
+                    </td>
+                  );
+                })}
+              </tr>
+            </tbody>
+          </table>
+        )}
       </div>
 
       {reqs.map((r, index) => (
@@ -892,10 +1008,42 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
             )}
           </div>
           {r.kind === 'electives' ? (
-            <p className="muted gr-req-body">Electives: credits beyond the other requirements, and courses with no credit group or a group no requirement uses.</p>
+            <p className="muted gr-req-body">Electives: every credit no other requirement took.</p>
           ) : (
             <div className="gr-req-body">
-              <span className="lbl">Credit groups</span>
+              <div className="gr-kind" role="group" aria-label="Counts courses by">
+                <span className="lbl">Counts courses by</span>
+                {(['groups', 'tags'] as const).map((k) => (
+                  <label key={k} className="check">
+                    <input type="radio" name={`kind-${r.key}`} checked={r.kind === k} disabled={!canEdit} onChange={() => setReq(r.key, { kind: k })} />
+                    {k === 'groups' ? 'Credit group' : 'Tag'}
+                  </label>
+                ))}
+              </div>
+              {r.kind === 'tags' ? (
+                <div className="gr-tags">
+                  {tags.map((t) => {
+                    const on = r.tagIds.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`gr-tagbtn${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        disabled={!canEdit}
+                        onClick={() => setReq(r.key, { tagIds: on ? r.tagIds.filter((x) => x !== t.id) : [...r.tagIds, t.id] })}
+                      >
+                        {t.title}
+                      </button>
+                    );
+                  })}
+                  {!tags.length && (
+                    <span className="muted">
+                      No tags yet: <a href={href('/graduation/courses')}>add them</a>.
+                    </span>
+                  )}
+                </div>
+              ) : (
               <div className="gr-tags">
                 {groups.map((g) => {
                   const on = r.groupIds.includes(g.id);
@@ -920,6 +1068,7 @@ export function GradPlanEditorPage({ planId }: { planId: number }) {
                   </span>
                 )}
               </div>
+              )}
             </div>
           )}
           {r.subs.length > 0 && (

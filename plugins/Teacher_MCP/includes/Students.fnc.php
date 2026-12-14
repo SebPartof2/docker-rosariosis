@@ -78,7 +78,7 @@ function TeacherMcpStudentTools()
 		],
 		'get_student_graduation' => [
 			'title' => 'Get student graduation audit',
-			'description' => 'A student\'s graduation audit against their graduation plan (or another plan, as a what-if): each requirement and subrequirement with credits required, earned and in progress (this year\'s classes) and its status (met, in_progress, short), the courses counted for it, extra credits, and the overall status (complete, on_track, behind). Credits come from posted report card grades of every year and school, transfer grades included. Lists the school\'s plans too.',
+			'description' => 'A student\'s graduation audit against their graduation plan (or another plan, as a what-if): each requirement and subrequirement with credits required, earned and in progress (this year\'s classes) and its status (met, in_progress, short; not_yet before the plan\'s final year), the courses counted for it, extra credits, and the overall status (complete, on_track, behind). Status follows the student\'s grade level (pace): before the final year, behind means credits earned and in progress are under what is expected by the end of the year; in the final year, a requirement stays short even if every current class is passed. Credits come from posted report card grades of every year and school, transfer grades included. Lists the school\'s plans too.',
 			'teacher' => false,
 			'owner' => 'students',
 			'write' => null,
@@ -91,7 +91,7 @@ function TeacherMcpStudentTools()
 		],
 		'list_graduation_students' => [
 			'title' => 'List graduation status',
-			'description' => 'Students enrolled today with their graduation plan and credit summary: credits required, earned and in progress, status (complete, on_track, behind, no_plan) and the requirements they are short on. Filter by grade level, plan, status or name. Also lists the plans.',
+			'description' => 'Students enrolled today with their graduation plan and credit summary: credits required, earned and in progress, status (complete, on_track, behind, no_plan; judged by grade level, see get_student_graduation), credits expected by the end of the year (null in the final year), and the requirements not covered even if every current class is passed. Filter by grade level, plan, status or name. Also lists the plans.',
 			'teacher' => false,
 			'owner' => 'students',
 			'write' => null,
@@ -295,6 +295,8 @@ function TeacherMcpToolGraduationStudents( $args )
 			'earned' => $student['earned'],
 			'in_progress' => $student['inProgress'],
 			'status' => $student['status'],
+			'expected_by_end_of_year' => $student['pace'] ? $student['pace']['expected'] : null,
+			'final_year' => $student['pace'] ? $student['pace']['final'] : null,
 			'short' => $student['short'],
 		];
 	}

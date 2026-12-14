@@ -1016,13 +1016,44 @@ export interface GradSub {
   tagIds: number[];
 }
 
+export type GradRequirementKind = 'groups' | 'tags' | 'electives';
+
 export interface GradRequirement {
   id?: string;
   title: string;
-  kind: 'groups' | 'electives';
+  /** groups: courses of its credit groups; tags: courses with one of its tags; electives: what is left. */
+  kind: GradRequirementKind;
   credits: number;
   groupIds: number[];
+  tagIds: number[];
   subs: GradSub[];
+}
+
+export interface GradGradeLevel {
+  id: number;
+  title: string;
+  shortName: string;
+}
+
+/** Status by grade level: on track before the final year means credits on pace. */
+export interface GradPaceSettings {
+  /** null: the school's last grade level. */
+  finalGradeId: number | null;
+  years: number;
+  /** Credits expected by the end of a grade (grade level ID); missing: an even share per year. */
+  checkpoints: Record<string, number>;
+}
+
+/** Where a student is in a plan. */
+export interface GradPace {
+  year: number;
+  years: number;
+  final: boolean;
+  gradeId: number | null;
+  grade: string | null;
+  finalGrade: string | null;
+  /** Credits expected by the end of this year (null in the final year). */
+  expected: number | null;
 }
 
 export interface GradPlan {
@@ -1031,6 +1062,7 @@ export interface GradPlan {
   description: string;
   totalCredits: number;
   requirements: GradRequirement[];
+  pace: GradPaceSettings;
   students: number;
   updatedAt: string | null;
 }
@@ -1065,6 +1097,7 @@ export interface GradSetup {
   tags: GradTag[];
   plans: GradPlanSummary[];
   subjects: { id: number; title: string }[];
+  gradeLevels: GradGradeLevel[];
   courses: GradCourse[];
   canSetup: boolean;
   canAssign: boolean;
@@ -1093,6 +1126,7 @@ export interface GradStudentRow {
   required: number | null;
   status: GradStatus;
   short: string[];
+  pace: GradPace | null;
 }
 
 export interface GradStudents {
@@ -1130,7 +1164,8 @@ export interface GradItem {
   inProgress: number;
 }
 
-export type GradPartStatus = 'met' | 'in_progress' | 'short';
+/** not_yet: short, before the plan's final year. */
+export type GradPartStatus = 'met' | 'in_progress' | 'short' | 'not_yet';
 
 export interface GradAuditSub {
   id: string;
@@ -1145,8 +1180,9 @@ export interface GradAuditSub {
 }
 
 export interface GradAuditRequirement extends Omit<GradAuditSub, 'tagIds'> {
-  kind: 'groups' | 'electives';
+  kind: GradRequirementKind;
   groupIds: number[];
+  tagIds: number[];
   subs: GradAuditSub[];
 }
 
@@ -1166,7 +1202,9 @@ export interface GradAudit {
     inProgress: number;
     needed: number;
     status: Exclude<GradStatus, 'no_plan'>;
+    /** Not covered even if every current class is passed. */
     short: string[];
+    pace: GradPace;
     requirements: GradAuditRequirement[];
     /** Credits beyond every requirement: they count toward the total only. */
     extra: GradItem[];
@@ -1181,8 +1219,8 @@ export const gradApi = {
   saveLists: (body: { groups?: Omit<GradGroup, 'id'>[] | GradGroup[]; tags?: Omit<GradTag, 'id'>[] | GradTag[] }) =>
     request<GradSetup>('POST', 'grad-lists', {}, body),
   saveCourses: (courses: GradCourseInput[]) => request<GradSetup>('POST', 'grad-courses', {}, { courses }),
-  plan: (id: number) => request<{ plan: GradPlan; groups: GradGroup[]; tags: GradTag[]; canSetup: boolean }>('GET', 'grad-plan', { id }),
-  savePlan: (body: { id?: number; title: string; description: string; totalCredits: number; requirements: GradRequirement[] }) =>
+  plan: (id: number) => request<{ plan: GradPlan; groups: GradGroup[]; tags: GradTag[]; gradeLevels: GradGradeLevel[]; canSetup: boolean }>('GET', 'grad-plan', { id }),
+  savePlan: (body: { id?: number; title: string; description: string; totalCredits: number; requirements: GradRequirement[]; pace: GradPaceSettings }) =>
     request<{ plan: GradPlan }>('POST', 'grad-plan', {}, body),
   deletePlan: (id: number) => request<{ deleted: boolean; students: number }>('POST', 'grad-plan-delete', {}, { id }),
   students: (grade?: number, plan?: number, q?: string) => request<GradStudents>('GET', 'grad-students', { grade, plan, q }),
