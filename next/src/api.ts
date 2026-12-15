@@ -432,6 +432,7 @@ export interface StaffDepartment {
   id: number;
   title: string;
   /** Set for a sub-department. */
+  parentId?: number | null;
   parentTitle: string | null;
   lead: boolean;
 }

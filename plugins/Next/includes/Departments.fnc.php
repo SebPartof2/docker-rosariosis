@@ -341,7 +341,7 @@ function NextAddDepartments( $staff )
 	{
 		NextDeptInstall();
 
-		$rows = DBGet( "SELECT ds.STAFF_ID,ds.LEAD,d.ID,d.TITLE,p.TITLE AS PARENT_TITLE
+		$rows = DBGet( "SELECT ds.STAFF_ID,ds.LEAD,d.ID,d.PARENT_ID,d.TITLE,p.TITLE AS PARENT_TITLE
 			FROM next_department_staff ds
 			JOIN next_departments d ON d.ID=ds.DEPARTMENT_ID
 			LEFT JOIN next_departments p ON p.ID=d.PARENT_ID
@@ -355,6 +355,7 @@ function NextAddDepartments( $staff )
 			$by_staff[ (int) $row['STAFF_ID'] ][] = [
 				'id' => (int) $row['ID'],
 				'title' => $row['TITLE'],
+				'parentId' => $row['PARENT_ID'] ? (int) $row['PARENT_ID'] : null,
 				'parentTitle' => $row['PARENT_TITLE'] ? $row['PARENT_TITLE'] : null,
 				'lead' => $row['LEAD'] === 't' || $row['LEAD'] === true || $row['LEAD'] === '1',
 			];

@@ -83,7 +83,9 @@ where it has them:
   Rollover; an empty year is filled from last year's through `ROLLOVER_ID`).
   Tables `next_departments` and `next_department_staff` (`departments.sql`) are
   created on first use. Teacher lists of Section Planning and the Master
-  Schedule carry each teacher's `departments`, shown next to their name.
+  Schedule carry each teacher's `departments`, shown next to their name. The
+  planning grid filters its teachers by department (with its sub-departments),
+  sub-department, or no department.
 - Messages (teachers and admins): internal staff conversations with a subject,
   sent to people or departments (their members this year, sub-departments
   included). Each participant has their own read state and archive; a new

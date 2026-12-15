@@ -30,6 +30,8 @@ import {
   teacherLabel,
   teacherOption,
   departmentsLabel,
+  departmentChoices,
+  inDepartment,
   teacherLoad,
   termOverlaps,
   teachingPeriods,
@@ -561,7 +563,7 @@ interface AddTarget {
  * sections), and the checks. Every change saves at once; undo and redo work for
  * the session.
  */
-export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { planId: number; view?: string; term?: number }) {
+export function PlanEditorPage({ planId, view: viewParam, term: termParam, dept: deptParam }: { planId: number; view?: string; term?: number; dept?: number }) {
   const [data, setData] = useState<PlanData | null>(null);
   const [sections, setSections] = useState<PlanSection[]>([]);
   const [error, setError] = useState('');
@@ -748,15 +750,18 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
   const blockers = issues.filter((i) => i.level === 'blocker');
   const warnings = issues.filter((i) => i.level === 'warning');
 
-  const go = (q: { view?: View; term?: number }) => {
-    const v = { view, term: termFilter, ...q };
-    replaceRoute(`/planning/${planId}`, { view: v.view === 'grid' ? undefined : v.view, term: v.term || undefined });
+  const go = (q: { view?: View; term?: number; dept?: number }) => {
+    const v = { view, term: termFilter, dept: deptFilter, ...q };
+    replaceRoute(`/planning/${planId}`, { view: v.view === 'grid' ? undefined : v.view, term: v.term || undefined, dept: v.dept || undefined });
   };
 
   if (error) return <Page title="Section Planning" area={AREA}><div className="panel empty">{error} <a href={href('/planning')}>All plans</a></div></Page>;
   if (!data || !ref || !checkInput) return <Page title="Section Planning" area={AREA}><div className="panel empty">Loading…</div></Page>;
 
   const openSection = open ? active.find((s) => s.id === open) : undefined;
+  const deptChoices = departmentChoices(data.teachers);
+  // A department gone from the plan's teachers (link from earlier): show everyone.
+  const deptFilter = deptParam === -1 || deptChoices.some((d) => d.id === deptParam) ? (deptParam ?? 0) : 0;
   const lastLabel = history.past[history.past.length - 1]?.label;
   const nextLabel = history.future[history.future.length - 1]?.label;
 
@@ -789,6 +794,20 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
             </select>
             <Icon name="dropdown" size={24} color="#424242" />
           </div>
+          {view === 'grid' && deptChoices.length > 0 && (
+            <div className="select">
+              <select aria-label="Department" value={deptFilter} onChange={(e) => go({ dept: Number(e.target.value) })}>
+                <option value={0}>All departments</option>
+                {deptChoices.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.sub ? `\u00a0\u00a0\u00a0${d.label}` : d.label}
+                  </option>
+                ))}
+                <option value={-1}>No department</option>
+              </select>
+              <Icon name="dropdown" size={24} color="#424242" />
+            </div>
+          )}
           <input className="input pl-find" type="search" placeholder="Find teacher or course" value={query} onChange={(e) => setQuery(e.target.value)} />
           <span className="grow" />
           {editable && (
@@ -847,6 +866,7 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
           input={checkInput}
           issues={issues}
           termFilter={termFilter}
+          deptFilter={deptFilter}
           query={query}
           allPeriods={allPeriods}
           highlight={highlight}
@@ -922,6 +942,7 @@ function PlanGrid({
   input,
   issues,
   termFilter,
+  deptFilter,
   query,
   allPeriods,
   highlight,
@@ -935,6 +956,8 @@ function PlanGrid({
   input: CheckInput;
   issues: Issue[];
   termFilter: number;
+  /** Department or sub-department ID, -1 for teachers without one, 0 for all. */
+  deptFilter: number;
   query: string;
   allPeriods: boolean;
   highlight: Set<number>;
@@ -968,6 +991,8 @@ function PlanGrid({
     { key: 'none', teacher: null },
     ...data.teachers.map((t) => ({ key: `t${t.staffId}`, teacher: t })),
   ].filter((r) => {
+    // The "No teacher" row stays: its sections are the ones to place.
+    if (r.teacher && !inDepartment(r.teacher, deptFilter)) return false;
     if (!q) return true;
     if (r.teacher && `${r.teacher.firstName} ${r.teacher.lastName}`.toLowerCase().includes(q)) return true;
     return shown.some((s) => (s.teacherId ?? null) === (r.teacher?.staffId ?? null) && matches(s));

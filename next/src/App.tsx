@@ -664,7 +664,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
       ) : cp && route.path[2] === 'load' ? (
         <PlanLoadPage key={cp} planId={cp} />
       ) : cp && !route.path[2] ? (
-        <PlanEditorPage key={cp} planId={cp} view={route.query.get('view') ?? undefined} term={Number(route.query.get('term')) || undefined} />
+        <PlanEditorPage key={cp} planId={cp} view={route.query.get('view') ?? undefined} term={Number(route.query.get('term')) || undefined} dept={Number(route.query.get('dept')) || undefined} />
       ) : !id ? (
         <PlansPage />
       ) : (

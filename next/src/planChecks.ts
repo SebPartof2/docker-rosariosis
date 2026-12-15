@@ -72,6 +72,42 @@ export function departmentName(d: StaffDepartment): string {
   return (d.parentTitle ? `${d.parentTitle} › ` : '') + d.title + (d.lead ? ' (Lead)' : '');
 }
 
+/** A department filter choice: a department (with its sub-departments) or a sub-department. */
+export interface DeptChoice {
+  id: number;
+  label: string;
+  sub: boolean;
+}
+
+/** The departments and sub-departments of these teachers, each department followed by its subs. */
+export function departmentChoices(teachers: { departments?: StaffDepartment[] }[]): DeptChoice[] {
+  const tops = new Map<number, string>();
+  const subs = new Map<number, { title: string; parentId: number }>();
+  for (const t of teachers)
+    for (const d of t.departments ?? []) {
+      if (d.parentId && d.parentTitle) {
+        tops.set(d.parentId, d.parentTitle);
+        subs.set(d.id, { title: d.title, parentId: d.parentId });
+      } else tops.set(d.id, d.title);
+    }
+  const byTitle = (a: [number, string], b: [number, string]) => a[1].localeCompare(b[1]);
+  const out: DeptChoice[] = [];
+  for (const [id, title] of [...tops].sort(byTitle)) {
+    out.push({ id, label: title, sub: false });
+    const mine = [...subs].filter(([, s]) => s.parentId === id).map(([sid, s]) => [sid, s.title] as [number, string]);
+    for (const [sid, st] of mine.sort(byTitle)) out.push({ id: sid, label: st, sub: true });
+  }
+  return out;
+}
+
+/** In the department filter? A department includes its sub-departments; -1 is "No department". */
+export function inDepartment(t: { departments?: StaffDepartment[] } | null | undefined, dept: number): boolean {
+  if (!dept) return true;
+  const list = t?.departments ?? [];
+  if (dept === -1) return list.length === 0;
+  return list.some((d) => d.id === dept || d.parentId === dept);
+}
+
 /** A teacher's departments, shortest form: sub-department titles only. */
 export function departmentsLabel(t: { departments?: StaffDepartment[] } | null | undefined, full = false): string {
   return (t?.departments ?? []).map((d) => (full ? departmentName(d) : d.title + (d.lead ? ' (Lead)' : ''))).join(', ');
