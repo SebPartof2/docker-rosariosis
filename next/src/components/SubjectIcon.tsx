@@ -7,7 +7,7 @@ import {
   BowArrow,
   BoxingGlove,
   Football,
-  Goal,
+  FootballHelmet,
   GolfBall,
   HandFist,
   HockeyStick,
@@ -72,12 +72,13 @@ const RULES: [RegExp, LucideIcon][] = [
   [/advisory|homeroom|seminar|study hall|counsel/i, Users],
   // Sports, before the academic rules: "Sports Marketing" or "Sports Psychology"
   // belong to the sport, and a team's subject ("Soccer (Girls)") names it.
-  [/soccer|futsal|\bfútbol/i, Goal],
+  // lucide's Football is the soccer ball: American football gets the helmet.
+  [/soccer|futsal|\bfútbol/i, Football],
   [/basketball/i, Basketball],
   [/volleyball/i, Volleyball],
   [/baseball|softball/i, Baseball],
   [/rugby/i, RugbyBall],
-  [/football/i, Football],
+  [/football/i, FootballHelmet],
   [/tennis|pickleball|ping ?pong|squash|racquet/i, TennisBall],
   [/badminton/i, Shuttlecock],
   [/\bgolf/i, GolfBall],
