@@ -71,6 +71,7 @@
  * POST api.php?action=message-send      { threadId, body } reply, or { subject, staffIds, departmentIds, body } new
  * POST api.php?action=message-archive   { threadId, archived }
  * POST api.php?action=message-star      { threadId, starred }
+ * GET  api.php?action=message-students&ids=1,2,3   Which numbers are students the user may open
  * GET  api.php?action=message-recipients   Staff and departments to write to
  * GET  api.php?action=message-unread       { unread }
  *
@@ -172,7 +173,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'departments', 'department-save', 'department-delete', 'department-member' ];
 
 // Actions for teachers and administrators alike.
-$both_actions = [ 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
+$both_actions = [ 'student', 'message-students', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -326,6 +327,24 @@ switch ( $method . ' ' . $action )
 		require_once __DIR__ . '/includes/FinalGrades.fnc.php';
 
 		NextApiSend( 200, NextFinalGradesSave( NextApiJsonBody() ) );
+
+	case 'GET message-students':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Student.fnc.php';
+
+		$visible = AllowUse( 'Students/Student.php' ) ?
+			NextStudentsVisible( explode( ',', substr( (string) issetVal( $_GET['ids'], '' ), 0, 2400 ) ) ) :
+			[];
+
+		$students = [];
+
+		foreach ( $visible as $id => $name )
+		{
+			$students[] = [ 'studentId' => $id, 'name' => $name ];
+		}
+
+		NextApiSend( 200, [ 'students' => $students ] );
 
 	case 'GET student':
 

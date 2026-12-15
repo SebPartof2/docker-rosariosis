@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type MsgRecipients, type MsgThread, type MsgThreadSummary } from '../api';
 import { Page, useSession } from '../App';
-import { Avatar } from '../components/StudentCard';
+import { Avatar, StudentCard } from '../components/StudentCard';
 import { Icon } from '../icons';
+import { bodyParts } from '../format';
 import { href, navigate, replaceRoute, setUnsaved } from '../router';
 import { refreshUnread, setUnread, useUnread } from '../unread';
 
@@ -202,6 +203,10 @@ function ThreadView({
   const end = useRef<HTMLDivElement>(null);
   const firstNew = useRef<HTMLDivElement>(null);
   const session = useSession();
+  // Numbers in the messages that are students the user may open: ID -> name.
+  const [students, setStudents] = useState<Map<number, string>>(new Map());
+  const checked = useRef<Set<number>>(new Set());
+  const [card, setCard] = useState<number | null>(null);
 
   useEffect(() => {
     api
@@ -225,6 +230,22 @@ function ThreadView({
     setUnsaved(reply.trim() !== '');
     return () => setUnsaved(false);
   }, [reply]);
+
+  // Look up the numbers not checked yet (new messages included).
+  useEffect(() => {
+    if (!thread) return;
+    const ids = [...new Set(thread.messages.flatMap((m) => bodyParts(m.body).flatMap((p) => (typeof p === 'number' ? [p] : []))))].filter(
+      (n) => !checked.current.has(n),
+    );
+    if (!ids.length) return;
+    ids.forEach((n) => checked.current.add(n));
+    api
+      .messageStudents(ids.slice(0, 200))
+      .then((r) => {
+        if (r.students.length) setStudents((m) => new Map([...m, ...r.students.map((s) => [s.studentId, s.name] as [number, string])]));
+      })
+      .catch(() => ids.forEach((n) => checked.current.delete(n)));
+  }, [thread]);
 
   // A star toggled in the list.
   useEffect(() => {
@@ -298,7 +319,17 @@ function ThreadView({
                     {when(m.createdAt, today)}
                   </span>
                 </div>
-                <div className="msg-text">{m.body}</div>
+                <div className="msg-text">
+                  {bodyParts(m.body).map((p, i) =>
+                    typeof p === 'number' && students.has(p) ? (
+                      <button key={i} type="button" className="msg-student" title={`${students.get(p)} (student ${p})`} onClick={() => setCard(p)}>
+                        {p}
+                      </button>
+                    ) : (
+                      <Fragment key={i}>{p}</Fragment>
+                    ),
+                  )}
+                </div>
               </div>
             </article>
           </div>
@@ -325,6 +356,13 @@ function ThreadView({
           </button>
         </div>
       </form>
+      {card !== null && (
+        <StudentCard
+          studentId={card}
+          profileHref={session.user.profile === 'admin' ? href(`/students/${card}`) : undefined}
+          onClose={() => setCard(null)}
+        />
+      )}
     </div>
   );
 }
@@ -520,3 +558,4 @@ function StarButton({ threadId, starred, onChange, className }: { threadId: numb
     </button>
   );
 }
+

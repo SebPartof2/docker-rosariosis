@@ -975,6 +975,8 @@ table.ms.pl-grid.pl-free.pl-depts { width: max(100%, calc(250px + var(--cols) * 
 .msg-body { flex: 1; min-width: 0; }
 .msg-meta { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
 .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; font-size: 14px; }
+.msg-student { display: inline; padding: 0 2px; border: 0; border-radius: 3px; background: #e8f1fb; color: var(--link); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.msg-student:hover { background: #d4e6f8; text-decoration-style: solid; }
 .msg.mine .msg-meta b { color: var(--muted); }
 .msg-new { display: flex; align-items: center; gap: 8px; color: #d32f2f; font-size: 12px; font-weight: 700; margin: 6px 0 0; }
 .msg-new::after { content: ''; flex: 1; border-top: 1px solid #f1a9a0; }

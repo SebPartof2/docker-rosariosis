@@ -970,6 +970,8 @@ export const api = {
   messageThread: (id: number) => request<MsgThread>('GET', 'message-thread', { id }),
   messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; body: string }) =>
     request<MsgThread>('POST', 'message-send', {}, body),
+  /** Which of these numbers are students the user may open. */
+  messageStudents: (ids: number[]) => request<{ students: { studentId: number; name: string }[] }>('GET', 'message-students', { ids: ids.join(',') }),
   messageStar: (threadId: number, starred: boolean) =>
     request<{ threadId: number; starred: boolean }>('POST', 'message-star', {}, { threadId, starred }),
   messageArchive: (threadId: number, archived: boolean) =>

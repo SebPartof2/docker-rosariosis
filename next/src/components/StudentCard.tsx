@@ -20,7 +20,18 @@ export function Avatar({ name, photo, size = 64 }: { name: string; photo?: strin
  * Student card side panel: photo, this class (grade, missing work, attendance),
  * grades in all of the student's courses, today's schedule and contacts. Opened from Roster, Attendance and Grade Book.
  */
-export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId: number; coursePeriodId?: number; onClose: () => void }) {
+export function StudentCard({
+  studentId,
+  coursePeriodId,
+  profileHref,
+  onClose,
+}: {
+  studentId: number;
+  coursePeriodId?: number;
+  /** Administrators: the student's page in Next. */
+  profileHref?: string;
+  onClose: () => void;
+}) {
   const [card, setCard] = useState<Card | null>(null);
   const [error, setError] = useState('');
 
@@ -29,7 +40,7 @@ export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId:
     api
       .student(studentId, coursePeriodId)
       .then((c) => live && setCard(c))
-      .catch((e) => live && setError(e instanceof ApiError && e.code === 'student_not_found' ? 'This student is not in your sections.' : 'Could not load the student.'));
+      .catch((e) => live && setError(e instanceof ApiError && e.code === 'student_not_found' ? 'This student is not in your sections, or no longer exists.' : 'Could not load the student.'));
     return () => {
       live = false;
     };
@@ -181,6 +192,11 @@ export function StudentCard({ studentId, coursePeriodId, onClose }: { studentId:
             </section>
           )}
 
+          {profileHref && (
+            <a className="btn primary" href={profileHref}>
+              Open student page
+            </a>
+          )}
           <a className="btn" href={`/${card.classicUrl}`}>
             Full record in RosarioSIS
           </a>

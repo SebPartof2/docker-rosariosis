@@ -62,3 +62,31 @@ export function honorific(title: string | null | undefined): string {
   const t = (title ?? '').trim();
   return /^(mr|mrs|ms|mx|dr|prof)$/i.test(t) ? `${t}.` : t;
 }
+
+/**
+ * A message body cut into text and numbers that could be student IDs: a number
+ * on its own (or after "#"), not part of a time (3:30), a date (12/14), a
+ * decimal (1.5), an amount ($20, 50%) or a word (Q3, 2nd).
+ */
+export function bodyParts(body: string): (string | number)[] {
+  const parts: (string | number)[] = [];
+  const re = /\d+/g;
+  let at = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(body))) {
+    const before = body[m.index - 1] ?? '';
+    const after = body[m.index + m[0].length] ?? '';
+    const after2 = body[m.index + m[0].length + 1] ?? '';
+    const ok =
+      m[0].length <= 9 &&
+      !/[\w.:/$\-+]/.test(before) &&
+      !/[\w%]/.test(after) &&
+      !(/[.:/,\-]/.test(after) && /\d/.test(after2));
+    if (!ok) continue;
+    if (m.index > at) parts.push(body.slice(at, m.index));
+    parts.push(Number(m[0]));
+    at = m.index + m[0].length;
+  }
+  if (at < body.length) parts.push(body.slice(at));
+  return parts;
+}

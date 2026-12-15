@@ -31,21 +31,15 @@ function NextStudent( $student_id, $course_period_id = 0 )
 		NextApiSend( 403, [ 'error' => 'not_allowed' ] );
 	}
 
-	$staff_id = (int) User( 'STAFF_ID' );
-
-	// One of the teacher's students (main or secondary teacher), this year.
-	$is_my_student = DBGetOne( "SELECT 1
-		FROM schedule s,course_periods cp
-		WHERE s.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID
-		AND s.STUDENT_ID='" . (int) $student_id . "'
-		AND s.SYEAR='" . UserSyear() . "'
-		AND s.SCHOOL_ID='" . UserSchool() . "'
-		AND (cp.TEACHER_ID='" . $staff_id . "' OR cp.SECONDARY_TEACHER_ID='" . $staff_id . "')
-		LIMIT 1" );
-
-	if ( ! $is_my_student )
+	if ( ! NextStudentsVisible( [ $student_id ] ) )
 	{
 		NextApiSend( 404, [ 'error' => 'student_not_found' ] );
+	}
+
+	if ( User( 'PROFILE' ) === 'admin' )
+	{
+		// The section part is for a teacher's own class.
+		$course_period_id = 0;
 	}
 
 	$student = DBGet( "SELECT s.STUDENT_ID,s.FIRST_NAME,s.LAST_NAME,s.MIDDLE_NAME,s.NAME_SUFFIX,
@@ -410,4 +404,62 @@ function _nextStudentInSection( $section, $student_id )
 		'gradebook' => $grade,
 		'missing' => $missing,
 	];
+}
+
+/**
+ * The students the user may open a student card for
+ *
+ * Administrators: any student ever enrolled in the school, active or inactive.
+ * Teachers: their students (main or secondary teacher) this school year,
+ * dropped ones included.
+ *
+ * @param int[] $student_ids Student IDs.
+ *
+ * @return array `[ student ID => name ]` of the visible ones.
+ */
+function NextStudentsVisible( $student_ids )
+{
+	$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $student_ids ), function( $id )
+	{
+		return $id > 0 && $id < 2147483647;
+	} ) ) );
+
+	if ( ! $ids )
+	{
+		return [];
+	}
+
+	$in = implode( ',', array_slice( $ids, 0, 200 ) );
+
+	if ( User( 'PROFILE' ) === 'admin' )
+	{
+		$where = "EXISTS (SELECT 1 FROM student_enrollment se
+			WHERE se.STUDENT_ID=s.STUDENT_ID
+			AND se.SCHOOL_ID='" . UserSchool() . "')";
+	}
+	else
+	{
+		$staff_id = (int) User( 'STAFF_ID' );
+
+		$where = "EXISTS (SELECT 1 FROM schedule sch,course_periods cp
+			WHERE sch.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID
+			AND sch.STUDENT_ID=s.STUDENT_ID
+			AND sch.SYEAR='" . UserSyear() . "'
+			AND sch.SCHOOL_ID='" . UserSchool() . "'
+			AND (cp.TEACHER_ID='" . $staff_id . "' OR cp.SECONDARY_TEACHER_ID='" . $staff_id . "'))";
+	}
+
+	$rows = DBGet( "SELECT s.STUDENT_ID,s.FIRST_NAME,s.LAST_NAME
+		FROM students s
+		WHERE s.STUDENT_ID IN (" . $in . ")
+		AND " . $where );
+
+	$visible = [];
+
+	foreach ( (array) $rows as $row )
+	{
+		$visible[ (int) $row['STUDENT_ID'] ] = trim( $row['FIRST_NAME'] . ' ' . $row['LAST_NAME'] );
+	}
+
+	return $visible;
 }
