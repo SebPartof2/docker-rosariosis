@@ -16,6 +16,7 @@ import { OnTrackPage } from './pages/OnTrack';
 import { PlanEditorPage, PlanLoadPage, PlansPage } from './pages/Planning';
 import { DepartmentsPage } from './pages/Departments';
 import { MessagesPage } from './pages/Messages';
+import { QuickSwapPage } from './pages/QuickSwap';
 import { TeacherRulesPage } from './pages/TeacherRules';
 import { GradPlanEditorPage, GraduationPage } from './pages/Graduation';
 import { Avatar } from './components/StudentCard';
@@ -516,6 +517,7 @@ function lastLogin(ts: string): string {
 const ADMIN_NAV = [
   { page: '', title: 'Master Schedule' },
   { page: 'students', title: 'Students' },
+  { page: 'quick-swap', title: 'Quick Swap' },
   { page: 'on-track', title: 'On Track' },
   { page: 'planning', title: 'Section Planning' },
   { page: 'departments', title: 'Departments' },
@@ -656,6 +658,8 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         inactive={route.query.get('inactive') === '1'}
       />
     );
+  else if (session.user.profile === 'admin' && page === 'quick-swap')
+    content = <QuickSwapPage key={route.query.get('student') ?? ''} studentId={Number(route.query.get('student')) || undefined} />;
   else if (session.user.profile === 'admin' && page === 'departments') content = <DepartmentsPage />;
   else if (session.user.profile === 'admin' && page === 'planning')
     content =

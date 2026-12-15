@@ -689,6 +689,53 @@ export interface SectionOptions {
   rules: TeacherRules;
 }
 
+// Admin: Quick Swap ---------------------------------------------------------------
+
+export interface SwapSection {
+  coursePeriodId: number;
+  courseId: number;
+  courseTitle: string;
+  subject: string;
+  sectionCode: string;
+  room: string | null;
+  teacher: string;
+  meetings: { periodId: number; period: string; days: string }[];
+  term: { id: number; title: string; shortName: string; startDate: string; endDate: string };
+}
+
+export interface SwapStudent {
+  student: { studentId: number; name: string; lastFirst: string; grade: string | null; active: boolean; photo: string | null };
+  today: string;
+  canEdit: boolean;
+  periods: { periodId: number; title: string; shortName: string }[];
+  /** Classes running today or later; start/end are the student's dates in them. */
+  classes: (SwapSection & { start: string; end: string | null })[];
+}
+
+export interface SwapOption extends SwapSection {
+  seats: { filled: number; total: number } | null;
+  full: boolean;
+  sameCourse: boolean;
+  /** The student's other classes that meet at the same time. */
+  conflicts: string[];
+  /** Already in this section. */
+  scheduled: boolean;
+  /** Already taking this course in another section. */
+  inCourse: boolean;
+}
+
+export interface SwapOptions {
+  from: SwapSection;
+  date: string;
+  /** Last day in the old section. */
+  dropDate: string;
+  /** The old class starts on or after the switch date: removed instead of dropped. */
+  removesOld: boolean;
+  /** Enrolled in the school on the switch date. */
+  enrolled: boolean;
+  options: SwapOption[];
+}
+
 // Admin: students ---------------------------------------------------------------
 
 export interface StudentListItem {
@@ -944,6 +991,11 @@ export const api = {
   masterSection: (cp: number, mp?: number) => request<MasterSection>('GET', 'master-section', { cp, mp }),
   students: (q: string, grade?: number, inactive?: boolean) =>
     request<StudentSearch>('GET', 'students', { q, grade, inactive: inactive ? 1 : undefined }),
+  quickSwapStudent: (id: number) => request<SwapStudent>('GET', 'quick-swap-student', { id }),
+  quickSwapOptions: (student: number, cp: number, period: number, date: string) =>
+    request<SwapOptions>('GET', 'quick-swap-options', { student, cp, period, date }),
+  quickSwap: (body: { studentId: number; fromCoursePeriodId: number; toCoursePeriodId: number; periodId: number; date: string }) =>
+    request<{ ok: true; dropDate: string; removedOld: boolean; requestRemoved: boolean; requestAdded: boolean }>('POST', 'quick-swap', {}, body),
   studentProfile: (id: number) => request<StudentProfile>('GET', 'student-profile', { id }),
   studentGrades: (id: number, mp?: number) => request<StudentGrades>('GET', 'student-grades', { id, mp }),
   studentCourse: (id: number, cp: number, mp: number) => request<StudentCourseBreakdown>('GET', 'student-course', { id, cp, mp }),

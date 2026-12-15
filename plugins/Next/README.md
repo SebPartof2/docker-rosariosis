@@ -56,6 +56,19 @@ where it has them:
   The per-course breakdown (categories, weights, every assignment of the quarter)
   is calculated as the course's teacher (`NextAsTeacher()`), so it matches their
   Gradebook. Report card grades are the posted `student_report_card_grades`.
+- Quick Swap (admin): pick a student, select a class in one of their periods,
+  set the switch date, then pick another section that meets that period with a
+  term running on that date (seats on the date, schedule conflicts and "already
+  takes this course" are flagged; the swap is still allowed). Needs Students >
+  Student Info to find the student and Scheduling > Schedule to look (edit to
+  swap). In one query (all or nothing): the old section ends the day before the
+  switch date (removed if it starts on or after it) and its attendance from the
+  switch date on is deleted, as Scheduling > Schedule does; the new section starts
+  on the switch date (a section the student left the day before is reopened
+  instead, so a swap can be undone); the `schedule_requests` row for the old
+  course is deleted and one for the new course added (none touched when both are
+  the same course). Grades stay. The Schedule hooks (`drop_student`,
+  `schedule_student`, used by the Moodle plugin) are not called.
 - On Track (admin, read-only): a grade level's students (8th and 12th offered
   first) for a quarter, needs Students > Student Info and Grades > Student Grades.
   Each class's grade is the posted quarter grade, else the teacher's grade book

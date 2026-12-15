@@ -172,7 +172,8 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'plans', 'plan-create', 'plan-rename', 'plan-delete', 'plan', 'plan-lock', 'plan-heartbeat', 'plan-unlock', 'plan-sections',
 	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
 	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report',
-	'departments', 'department-save', 'department-delete', 'department-member' ];
+	'departments', 'department-save', 'department-delete', 'department-member',
+	'quick-swap-student', 'quick-swap-options', 'quick-swap' ];
 
 // Actions for teachers and administrators alike.
 $both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
@@ -422,6 +423,32 @@ switch ( $method . ' ' . $action )
 			NextApiIntParam( 'id' ),
 			NextApiIntParam( 'cp' ),
 			NextApiIntParam( 'mp' )
+		) );
+
+	case 'GET quick-swap-student':
+	case 'GET quick-swap-options':
+	case 'POST quick-swap':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/QuickSwap.fnc.php';
+
+		if ( $method === 'POST' )
+		{
+			NextApiSend( 200, NextQuickSwap( NextApiJsonBody() ) );
+		}
+
+		if ( $action === 'quick-swap-student' )
+		{
+			NextApiSend( 200, NextQuickSwapStudent( NextApiIntParam( 'id' ) ) );
+		}
+
+		NextApiSend( 200, NextQuickSwapOptions(
+			NextApiIntParam( 'student' ),
+			NextApiIntParam( 'cp' ),
+			NextApiIntParam( 'period' ),
+			NextApiDateParam( 'date' )
 		) );
 
 	case 'GET on-track':
