@@ -968,8 +968,11 @@ export const api = {
   messages: (box: 'inbox' | 'starred' | 'sent' | 'archived' | 'all', q: string) =>
     request<{ threads: MsgThreadSummary[]; unread: number }>('GET', 'messages', { box, ...(q ? { q } : {}) }),
   messageThread: (id: number) => request<MsgThread>('GET', 'message-thread', { id }),
-  messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; body: string }) =>
+  messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; studentIds?: number[]; body: string }) =>
     request<MsgThread>('POST', 'message-send', {}, body),
+  /** A student's teachers (this year), to write to them all. */
+  messageStudentTeachers: (id: number) =>
+    request<{ studentId: number; name: string; teachers: { staffId: number; name: string }[] }>('GET', 'message-student-teachers', { id }),
   /** Which of these numbers are students the user may open. */
   messageStudents: (ids: number[]) => request<{ students: { studentId: number; name: string }[] }>('GET', 'message-students', { ids: ids.join(',') }),
   messageStar: (threadId: number, starred: boolean) =>

@@ -604,6 +604,25 @@ function NextMsgSend( $body )
 			$recipients = array_merge( $recipients, array_intersect( _nextMsgDepartmentStaff( $department_id ), $allowed ) );
 		}
 
+		$student_ids = array_map( 'intval', (array) ( isset( $body['studentIds'] ) ? $body['studentIds'] : [] ) );
+
+		if ( $student_ids )
+		{
+			require_once __DIR__ . '/Student.fnc.php';
+
+			$visible = AllowUse( 'Students/Student.php' ) ? NextStudentsVisible( $student_ids ) : [];
+
+			foreach ( $student_ids as $student_id )
+			{
+				if ( ! isset( $visible[ $student_id ] ) )
+				{
+					NextApiSend( 400, [ 'error' => 'bad_student', 'studentId' => $student_id ] );
+				}
+
+				$recipients = array_merge( $recipients, array_intersect( _nextMsgStudentTeachers( $student_id ), $allowed ) );
+			}
+		}
+
 		$recipients = array_values( array_diff( array_unique( $recipients ), [ $me ] ) );
 
 		if ( ! $recipients )
@@ -690,5 +709,99 @@ function NextMsgStar( $body )
 	return [
 		'threadId' => (int) $thread['ID'],
 		'starred' => $starred,
+	];
+}
+
+/**
+ * A student's teachers (main and secondary) this school year
+ *
+ * The sections the student is in today; a student with none (dropped, or the
+ * year not started) gets the teachers of every section they had this year.
+ *
+ * @param int $student_id Student ID.
+ *
+ * @return int[] Staff IDs.
+ */
+function _nextMsgStudentTeachers( $student_id )
+{
+	$base = "FROM schedule s,course_periods cp
+		WHERE s.COURSE_PERIOD_ID=cp.COURSE_PERIOD_ID
+		AND s.STUDENT_ID='" . (int) $student_id . "'
+		AND s.SYEAR='" . UserSyear() . "'
+		AND s.SCHOOL_ID='" . UserSchool() . "'";
+
+	$today = "AND s.START_DATE<='" . DBDate() . "'
+		AND (s.END_DATE IS NULL OR s.END_DATE>='" . DBDate() . "')";
+
+	$ids = [];
+
+	foreach ( [ $today, '' ] as $when )
+	{
+		$rows = DBGet( "SELECT cp.TEACHER_ID,cp.SECONDARY_TEACHER_ID " . $base . " " . $when );
+
+		foreach ( (array) $rows as $row )
+		{
+			foreach ( [ $row['TEACHER_ID'], $row['SECONDARY_TEACHER_ID'] ] as $id )
+			{
+				if ( $id )
+				{
+					$ids[] = (int) $id;
+				}
+			}
+		}
+
+		if ( $ids )
+		{
+			break;
+		}
+	}
+
+	return array_values( array_unique( $ids ) );
+}
+
+/**
+ * A student's teachers, to write to them all
+ *
+ * @param int $student_id Student ID.
+ *
+ * @return array { studentId, name, teachers: [ { staffId, name } ] }
+ */
+function NextMsgStudentTeachers( $student_id )
+{
+	require_once __DIR__ . '/Student.fnc.php';
+	require_once __DIR__ . '/Departments.fnc.php';
+
+	$visible = AllowUse( 'Students/Student.php' ) ? NextStudentsVisible( [ $student_id ] ) : [];
+
+	if ( ! isset( $visible[ $student_id ] ) )
+	{
+		NextApiSend( 404, [ 'error' => 'student_not_found' ] );
+	}
+
+	$allowed = array_column( _nextDeptStaff(), 'staffId' );
+
+	$ids = array_values( array_intersect( _nextMsgStudentTeachers( $student_id ), $allowed ) );
+
+	$people = _nextMsgPeople( $ids );
+
+	$teachers = [];
+
+	foreach ( $ids as $id )
+	{
+		if ( isset( $people[ $id ] ) )
+		{
+			$teachers[] = [ 'staffId' => $id, 'name' => $people[ $id ]['name'] ];
+		}
+	}
+
+	usort( $teachers, function( $a, $b )
+	{
+		return strcasecmp( $a['name'], $b['name'] );
+	} );
+
+	return [
+		'studentId' => (int) $student_id,
+		'name' => $visible[ $student_id ],
+		'teachers' => $teachers,
 	];
 }

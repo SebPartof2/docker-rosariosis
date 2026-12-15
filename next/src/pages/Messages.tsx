@@ -367,7 +367,10 @@ function ThreadView({
   );
 }
 
-type Pick = { kind: 'staff'; id: number; label: string } | { kind: 'dept'; id: number; label: string; members: number };
+type Pick =
+  | { kind: 'staff'; id: number; label: string }
+  | { kind: 'dept'; id: number; label: string; members: number }
+  | { kind: 'student'; id: number; label: string; members: number };
 
 function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCancel: () => void }) {
   const [options, setOptions] = useState<MsgRecipients | null>(null);
@@ -378,6 +381,25 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A student ID typed in To: their teachers, offered as one recipient.
+  const [student, setStudent] = useState<{ id: number; name: string; teachers: { staffId: number; name: string }[] } | null>(null);
+  const studentId = /^#?\d{1,9}$/.test(find.trim()) ? Number(find.trim().replace('#', '')) : 0;
+
+  useEffect(() => {
+    setStudent(null);
+    if (!studentId) return;
+    let live = true;
+    const t = window.setTimeout(() => {
+      api
+        .messageStudentTeachers(studentId)
+        .then((r) => live && setStudent({ id: r.studentId, name: r.name, teachers: r.teachers }))
+        .catch(() => undefined);
+    }, 200);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [studentId]);
 
   useEffect(() => {
     api
@@ -410,11 +432,25 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
         sub: [s.profile === 'admin' ? 'Administrator' : 'Teacher', ...s.departments].join(' · '),
       })),
     ];
-    return all
-      .filter((o) => !picked.has(`${o.kind}${o.id}`))
-      .filter((o) => words.every((w) => `${o.label} ${o.sub}`.toLowerCase().includes(w)))
-      .slice(0, words.length ? 12 : 0);
-  }, [options, find, to]);
+    const byStudent: (Pick & { sub: string })[] =
+      student && student.id === studentId && !picked.has(`student${student.id}`)
+        ? [
+            {
+              kind: 'student' as const,
+              id: student.id,
+              label: `Teachers of ${student.name}`,
+              members: student.teachers.length,
+              sub: student.teachers.length
+                ? `Student ${student.id} · ${student.teachers.map((t) => t.name).join(', ')}`
+                : `Student ${student.id} · no teachers this year`,
+            },
+          ]
+        : [];
+    return [
+      ...byStudent.filter((o) => o.kind === 'student' && o.members > 0),
+      ...all.filter((o) => !picked.has(`${o.kind}${o.id}`)).filter((o) => words.every((w) => `${o.label} ${o.sub}`.toLowerCase().includes(w))),
+    ].slice(0, words.length ? 12 : 0);
+  }, [options, find, to, student, studentId]);
 
   const add = (p: Pick) => {
     setTo((list) => [...list, p]);
@@ -434,6 +470,7 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
         subject: subject.trim(),
         staffIds: to.filter((p) => p.kind === 'staff').map((p) => p.id),
         departmentIds: to.filter((p) => p.kind === 'dept').map((p) => p.id),
+        studentIds: to.filter((p) => p.kind === 'student').map((p) => p.id),
         body,
       });
       setUnsaved(false);
@@ -441,7 +478,13 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
       onSent(t);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : '';
-      setError(code === 'no_recipients' ? 'Those departments have no one in them yet.' : 'Could not send. Try again.');
+      setError(
+        code === 'no_recipients'
+          ? 'No one to send to: those departments or students have no one but you.'
+          : code === 'bad_student'
+            ? 'One of those students can no longer be found.'
+            : 'Could not send. Try again.',
+      );
       setBusy(false);
     }
   }
@@ -461,10 +504,10 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
           <label htmlFor="msg-to">To</label>
           <div className="msg-to">
             {to.map((p) => (
-              <span key={`${p.kind}${p.id}`} className={`msg-chip${p.kind === 'dept' ? ' dept' : ''}`}>
-                {p.kind === 'dept' && <Icon name="roster" size={14} />}
+              <span key={`${p.kind}${p.id}`} className={`msg-chip${p.kind !== 'staff' ? ' dept' : ''}`}>
+                {p.kind !== 'staff' && <Icon name="roster" size={14} />}
                 {p.label}
-                {p.kind === 'dept' && <span className="muted"> ({p.members})</span>}
+                {p.kind !== 'staff' && <span className="muted"> ({p.members})</span>}
                 <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setTo((list) => list.filter((x) => x !== p))}>
                   <Icon name="close" size={14} />
                 </button>
@@ -474,7 +517,7 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
               id="msg-to"
               className="msg-to-input"
               autoComplete="off"
-              placeholder={to.length ? '' : 'Type a name or a department'}
+              placeholder={to.length ? '' : 'Type a name, a department or a student ID'}
               value={find}
               disabled={!options}
               onChange={(e) => {
@@ -500,7 +543,7 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
               {matches.map((m, i) => (
                 <li key={`${m.kind}${m.id}`} role="option" aria-selected={i === active}>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(m)} className={i === active ? 'active' : undefined}>
-                    {m.kind === 'dept' && <Icon name="roster" size={16} color="#616161" />}
+                    {m.kind !== 'staff' && <Icon name="roster" size={16} color="#616161" />}
                     <b>{m.label}</b>
                     <span className="muted">{m.sub}</span>
                   </button>
@@ -508,7 +551,15 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
               ))}
             </ul>
           )}
-          {options && find.trim() && !matches.length && <span className="hint">No one matches.</span>}
+          {options && find.trim() && !matches.length && (
+            <span className="hint">
+              {student && student.id === studentId && !student.teachers.length
+                ? `${student.name} has no teachers this year.`
+                : studentId
+                  ? 'No one matches, and no student you can see has this ID.'
+                  : 'No one matches.'}
+            </span>
+          )}
         </div>
         <div className="field">
           <label htmlFor="msg-subject">Subject</label>

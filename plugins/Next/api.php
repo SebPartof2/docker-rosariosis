@@ -72,6 +72,8 @@
  * POST api.php?action=message-archive   { threadId, archived }
  * POST api.php?action=message-star      { threadId, starred }
  * GET  api.php?action=message-students&ids=1,2,3   Which numbers are students the user may open
+ * GET  api.php?action=message-student-teachers&id=ID   A student's teachers, to write to them all
+ * (message-send also takes studentIds: the teachers of those students.)
  * GET  api.php?action=message-recipients   Staff and departments to write to
  * GET  api.php?action=message-unread       { unread }
  *
@@ -173,7 +175,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'departments', 'department-save', 'department-delete', 'department-member' ];
 
 // Actions for teachers and administrators alike.
-$both_actions = [ 'student', 'message-students', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
+$both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -476,6 +478,7 @@ switch ( $method . ' ' . $action )
 	case 'POST message-send':
 	case 'POST message-archive':
 	case 'POST message-star':
+	case 'GET message-student-teachers':
 	case 'GET message-recipients':
 	case 'GET message-unread':
 
@@ -494,6 +497,7 @@ switch ( $method . ' ' . $action )
 			case 'POST message-send': NextApiSend( 200, NextMsgSend( NextApiJsonBody() ) );
 			case 'POST message-archive': NextApiSend( 200, NextMsgArchive( NextApiJsonBody() ) );
 			case 'POST message-star': NextApiSend( 200, NextMsgStar( NextApiJsonBody() ) );
+			case 'GET message-student-teachers': NextApiSend( 200, NextMsgStudentTeachers( NextApiIntParam( 'id' ) ) );
 			case 'GET message-recipients': NextApiSend( 200, NextMsgRecipients() );
 			case 'GET message-unread': NextApiSend( 200, [ 'unread' => NextMsgUnreadCount() ] );
 		}

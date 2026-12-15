@@ -93,7 +93,8 @@ where it has them:
   started waits in Sent, not the inbox, until someone answers. A number in a
   message that is a student the user may open (administrators: any student of
   the school, active or inactive; teachers: their students) links to the
-  student card. A user's earlier staff IDs
+  student card. A student ID typed in To offers "Teachers of <student>": the
+  student's teachers this year (today's sections, else every section of the year). A user's earlier staff IDs
   (`ROLLOVER_ID` chain) count as theirs, so conversations carry over to the next
   year. Plain text, up to 10,000 characters. Tables `next_msg_threads`,
   `next_msg_participants` and `next_msg_messages` (`messaging.sql`) are created
