@@ -74,6 +74,9 @@ where it has them:
   15 minutes without activity or on leaving, and another admin can take it over.
   Checks run in the app (`next/src/planChecks.ts`); the server repeats the
   blockers (no teacher, no period, Course Express problems) before a load.
+  Teacher load rules (sections, free periods, periods in a row) are checked in
+  each of the year's smallest terms (quarters, else semesters): a section
+  counts in the terms its own term overlaps.
 - Departments (admin; view: Users > User Info or Scheduling > Courses, edit:
   edit rights to Users > User Info): departments of the school with one level of
   sub-departments, members and leads per school year (staff IDs change at

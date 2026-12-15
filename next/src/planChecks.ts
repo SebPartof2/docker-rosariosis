@@ -120,15 +120,57 @@ export function teachingPeriods(_sections: PlanSection[], periods: MsPeriod[]): 
   return periods;
 }
 
-export interface TeacherLoad {
+/** Do two terms' dates overlap? An unknown term overlaps everything. */
+export function termOverlaps(a: MsTerm | undefined, b: MsTerm | undefined): boolean {
+  if (!a || !b) return true;
+  return a.startDate <= b.endDate && b.startDate <= a.endDate;
+}
+
+/**
+ * The year's smallest terms, in date order: the quarters, else the semesters,
+ * else the full year. A teacher's load is counted within each of them, so a
+ * semester or quarter class only takes its period while it runs.
+ */
+export function termSlices(terms: Map<number, MsTerm>): MsTerm[] {
+  const all = [...terms.values()];
+  const leaves = all.filter(
+    (t) => !all.some((o) => o.id !== t.id && o.startDate >= t.startDate && o.endDate <= t.endDate && (o.startDate > t.startDate || o.endDate < t.endDate)),
+  );
+  // Two terms with the same dates (a one-semester year): keep one.
+  const seen = new Set<string>();
+  return leaves
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id - b.id)
+    .filter((t) => {
+      const key = `${t.startDate}:${t.endDate}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/** A teacher's load within one term slice. */
+export interface SliceLoad {
+  /** null: the school has no terms. */
+  term: MsTerm | null;
   sections: number;
   busy: Set<number>;
   free: number;
   longestRun: number;
 }
 
-export function teacherLoad(staffId: number, sections: PlanSection[], teaching: MsPeriod[]): TeacherLoad {
-  const mine = sections.filter((s) => s.teacherId === staffId);
+export interface TeacherLoad {
+  /** Sections in all (or the chosen) terms. */
+  sections: number;
+  /** Fewest and most free periods over the term slices. */
+  free: number;
+  freeMax: number;
+  /** Most sections at once (in one slice). */
+  sectionsMax: number;
+  longestRun: number;
+  slices: SliceLoad[];
+}
+
+function sliceLoad(term: MsTerm | null, mine: PlanSection[], teaching: MsPeriod[]): SliceLoad {
   const busy = new Set(mine.map((s) => s.periodId).filter((p): p is number => !!p));
   let run = 0;
   let longest = 0;
@@ -136,10 +178,36 @@ export function teacherLoad(staffId: number, sections: PlanSection[], teaching: 
     run = busy.has(p.periodId) ? run + 1 : 0;
     longest = Math.max(longest, run);
   }
-  return { sections: mine.length, busy, free: teaching.filter((p) => !busy.has(p.periodId)).length, longestRun: longest };
+  return { term, sections: mine.length, busy, free: teaching.filter((p) => !busy.has(p.periodId)).length, longestRun: longest };
 }
 
-/** Requirement problems of one teacher, as short texts. */
+/**
+ * A teacher's load, term slice by term slice (termSlices): a section counts in
+ * each slice its term overlaps. within: only the slices of that term (grid filter).
+ */
+export function teacherLoad(
+  staffId: number,
+  sections: PlanSection[],
+  teaching: MsPeriod[],
+  terms: Map<number, MsTerm>,
+  within?: MsTerm,
+): TeacherLoad {
+  const mine = sections.filter((s) => s.teacherId === staffId && (!within || termOverlaps(terms.get(s.termId), within)));
+  const slices = termSlices(terms).filter((t) => !within || termOverlaps(t, within));
+  const loads = slices.length
+    ? slices.map((t) => sliceLoad(t, mine.filter((s) => termOverlaps(terms.get(s.termId), t)), teaching))
+    : [sliceLoad(null, mine, teaching)];
+  return {
+    sections: mine.length,
+    free: Math.min(...loads.map((l) => l.free)),
+    freeMax: Math.max(...loads.map((l) => l.free)),
+    sectionsMax: Math.max(...loads.map((l) => l.sections)),
+    longestRun: Math.max(...loads.map((l) => l.longestRun)),
+    slices: loads,
+  };
+}
+
+/** Requirement problems of one teacher, as short texts. Load rules are checked in each term slice. */
 export function requirementProblems(
   staffId: number,
   input: CheckInput,
@@ -147,17 +215,29 @@ export function requirementProblems(
 ): { text: string; sectionIds: number[]; scope: 'section' | 'teacher' }[] {
   const rule = effectiveRule(input.rules, staffId);
   const mine = input.sections.filter((s) => s.teacherId === staffId);
-  const load = teacherLoad(staffId, input.sections, teaching);
+  const load = teacherLoad(staffId, input.sections, teaching, input.terms);
   const out: { text: string; sectionIds: number[]; scope: 'section' | 'teacher' }[] = [];
-  const ids = mine.map((s) => s.id);
-  if (rule.maxSections !== null && load.sections > rule.maxSections)
-    out.push({ text: `${load.sections} sections, more than the maximum of ${rule.maxSections}`, sectionIds: ids, scope: 'teacher' });
-  if (rule.minSections !== null && load.sections < rule.minSections && load.sections > 0)
-    out.push({ text: `${load.sections} sections, fewer than the minimum of ${rule.minSections}`, sectionIds: ids, scope: 'teacher' });
-  if (rule.minFree !== null && load.sections > 0 && load.free < rule.minFree)
-    out.push({ text: `${load.free} free period${load.free === 1 ? '' : 's'}, needs at least ${rule.minFree}`, sectionIds: ids, scope: 'teacher' });
-  if (rule.maxConsecutive !== null && load.longestRun > rule.maxConsecutive)
-    out.push({ text: `${load.longestRun} periods in a row, more than ${rule.maxConsecutive}`, sectionIds: ids, scope: 'teacher' });
+  const s = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  // Same problem in several slices: one entry, "Q1, Q2: …"; no prefix when it is every slice.
+  const grouped = new Map<string, SliceLoad[]>();
+  if (mine.length > 0) {
+    for (const l of load.slices) {
+      const texts: string[] = [];
+      if (rule.maxSections !== null && l.sections > rule.maxSections) texts.push(`${s(l.sections, 'section')}, more than the maximum of ${rule.maxSections}`);
+      if (rule.minSections !== null && l.sections < rule.minSections) texts.push(`${s(l.sections, 'section')}, fewer than the minimum of ${rule.minSections}`);
+      if (rule.minFree !== null && l.free < rule.minFree) texts.push(`${s(l.free, 'free period')}, needs at least ${rule.minFree}`);
+      if (rule.maxConsecutive !== null && l.longestRun > rule.maxConsecutive) texts.push(`${l.longestRun} periods in a row, more than ${rule.maxConsecutive}`);
+      for (const t of texts) grouped.set(t, [...(grouped.get(t) ?? []), l]);
+    }
+  }
+  for (const [text, slices] of grouped) {
+    const every = slices.length === load.slices.length;
+    const names = slices.map((l) => l.term?.shortName || l.term?.title || '').join(', ');
+    const ids = mine.filter((x) => slices.some((l) => !l.term || termOverlaps(input.terms.get(x.termId), l.term))).map((x) => x.id);
+    out.push({ text: every || !names ? text : `${names}: ${text}`, sectionIds: ids, scope: 'teacher' });
+  }
+
   const unavailable = new Set(rule.unavailablePeriods ?? []);
   const blocked = mine.filter((s) => s.periodId && unavailable.has(s.periodId));
   if (blocked.length) {

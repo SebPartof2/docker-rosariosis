@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type MasterSchedule, type MsSection, type SectionOptions } from '../api';
 import { meetingDays } from '../format';
 import { Icon } from '../icons';
-import { daysOverlap, effectiveRule, teacherLabel, teacherOption } from '../planChecks';
+import { daysOverlap, effectiveRule, teacherLabel, teacherOption, termOverlaps, termSlices } from '../planChecks';
 import { CoursePicker } from './CoursePicker';
 import { Dialog } from './Dialog';
 
@@ -73,8 +73,20 @@ export function NewSectionDialog({
     }
     const rule = effectiveRule(opts.rules, teacherId);
     if (periodId && (rule.unavailablePeriods ?? []).includes(periodId)) out.push('This period is unavailable for this teacher.');
-    if (rule.maxSections !== null && mine.length + 1 > rule.maxSections)
-      out.push(`${mine.length + 1} sections with this one, more than the maximum of ${rule.maxSections}.`);
+    if (rule.maxSections !== null) {
+      // Counted in each term slice the new section runs in: semester and quarter classes only count while they run.
+      const slices = termSlices(new Map(schedule.terms.map((t) => [t.id, t]))).filter((t) => termOverlaps(t, term));
+      let most = 0;
+      let busiest = term;
+      for (const sl of slices.length ? slices : [term]) {
+        const n = mine.filter((s) => termOverlaps(s.term, sl)).length;
+        if (n > most) [most, busiest] = [n, sl];
+      }
+      if (most + 1 > rule.maxSections)
+        out.push(
+          `${most + 1} sections with this one${slices.length > 1 ? ` in ${busiest.shortName || busiest.title}` : ''}, more than the maximum of ${rule.maxSections}.`,
+        );
+    }
     if (rule.subjects && rule.subjects.length && !rule.subjects.includes(course.subjectId)) out.push("Outside this teacher's subjects.");
     for (const [owner, r] of Object.entries(opts.rules.teachers))
       if (Number(owner) !== teacherId && (r.exclusiveCourses ?? []).includes(course.courseId)) {
@@ -82,7 +94,7 @@ export function NewSectionDialog({
         out.push(`${course.title} is ${teacherLabel(t)}'s only.`);
       }
     return out;
-  }, [opts, year, course, term, teacherId, periodId]);
+  }, [opts, year, course, term, teacherId, periodId, schedule.terms]);
 
   const problems = [...(opts?.courseExpress.problems ?? []), ...(course?.settings.problems ?? [])];
   const ready = !!opts?.canEdit && !!course && !!termId && !!teacherId && !!periodId && problems.length === 0 && !busy;

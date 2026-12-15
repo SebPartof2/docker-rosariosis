@@ -31,6 +31,7 @@ import {
   teacherOption,
   departmentsLabel,
   teacherLoad,
+  termOverlaps,
   teachingPeriods,
   type CheckInput,
   type Issue,
@@ -913,11 +914,6 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam }: { p
   );
 }
 
-function termOverlaps(a: MsTerm | undefined, b: MsTerm | undefined): boolean {
-  if (!a || !b) return true;
-  return a.startDate <= b.endDate && b.startDate <= a.endDate;
-}
-
 // Grid view ----------------------------------------------------------------------
 
 function PlanGrid({
@@ -1040,7 +1036,7 @@ function PlanGrid({
           <tbody>
             {rows.map((r) => {
               const staffId = r.teacher?.staffId ?? null;
-              const load = staffId ? teacherLoad(staffId, sections, teaching) : null;
+              const load = staffId ? teacherLoad(staffId, sections, teaching, input.terms, term) : null;
               const problems = staffId ? requirementProblems(staffId, input, teaching) : [];
               const rule = staffId ? effectiveRule(data.rules, staffId) : null;
               const unavailable = new Set(rule?.unavailablePeriods ?? []);
@@ -1050,10 +1046,15 @@ function PlanGrid({
                     {(() => {
                       const name = r.teacher ? teacherLabel(r.teacher) : 'Unassigned';
                       const dept = departmentsLabel(r.teacher);
+                      // Free periods are counted in each term: a range when they differ (semester or quarter classes).
                       const count = load
-                        ? `${load.sections} section${load.sections === 1 ? '' : 's'} · ${load.free} free`
+                        ? `${load.sections} section${load.sections === 1 ? '' : 's'} · ${load.free === load.freeMax ? load.free : `${load.free}–${load.freeMax}`} free`
                         : `${shown.filter((s) => !s.teacherId).length} without a teacher`;
-                      const tip = [name, departmentsLabel(r.teacher, true), count].filter(Boolean).join('\n');
+                      const byTerm =
+                        load && load.slices.length > 1
+                          ? load.slices.map((l) => `${l.term?.shortName || l.term?.title}: ${l.sections} section${l.sections === 1 ? '' : 's'}, ${l.free} free`)
+                          : [];
+                      const tip = [name, departmentsLabel(r.teacher, true), count, ...byTerm].filter(Boolean).join('\n');
                       const flag = problems.length > 0 && (
                         <span className="pl-flag" title={problems.map((p) => p.text).join('\n')}>
                           {' '}

@@ -54,7 +54,8 @@ export function TeacherRulesPage() {
           </a>
           <p className="muted">
             Checked in every plan of this school year, as warnings: a plan that breaks them can still be loaded. Grey values come from the school default;
-            bold ones are the teacher's own. Free periods and periods in a row count the periods the plan uses.
+            bold ones are the teacher's own. Sections, free periods and periods in a row are counted in each quarter (or semester), so a semester or quarter
+            class only counts while it runs.
           </p>
         </div>
       </div>
