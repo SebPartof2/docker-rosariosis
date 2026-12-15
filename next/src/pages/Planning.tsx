@@ -58,6 +58,8 @@ const shortDays = (days: string) => days.split('').map((c) => (c === 'H' ? 'Th' 
 const EVERY_DAY = 'MTWHF';
 /** Smallest row of the planning grid, and smallest course chip in a box (px). */
 const ROW_MIN = 28;
+/** Smallest row when the grid does not fit the screen. */
+const ROW_FREE = 52;
 const CHIP_MIN = 16;
 
 function newToken(): string {
@@ -575,6 +577,16 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam, dept:
   const [highlight, setHighlight] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState('');
   const [allPeriods, setAllPeriods] = useState(true);
+  // Fit to screen (default): equal fixed rows, extra sections behind "+N". Off: rows grow.
+  const [fitGrid, setFitGrid] = useState(() => localStorage.getItem('next.planFit') !== 'off');
+  const toggleFit = (on: boolean) => {
+    setFitGrid(on);
+    try {
+      localStorage.setItem('next.planFit', on ? 'on' : 'off');
+    } catch {
+      // Private mode: the choice lasts for this page only.
+    }
+  };
   const view: View = viewParam === 'courses' || viewParam === 'checks' ? viewParam : 'grid';
   const termFilter = termParam ?? 0;
 
@@ -856,6 +868,11 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam, dept:
               <input type="checkbox" checked={allPeriods} onChange={(e) => setAllPeriods(e.target.checked)} /> Show every period
             </label>
           )}
+          {view === 'grid' && (
+            <label className="check pl-fitchk" title="Every row the same height, sized to the screen. Off: rows grow to show every section.">
+              <input type="checkbox" checked={fitGrid} onChange={(e) => toggleFit(e.target.checked)} /> Fit to screen
+            </label>
+          )}
         </div>
       </div>
 
@@ -869,6 +886,7 @@ export function PlanEditorPage({ planId, view: viewParam, term: termParam, dept:
           deptFilter={deptFilter}
           query={query}
           allPeriods={allPeriods}
+          fit={fitGrid}
           highlight={highlight}
           editable={editable}
           onOpen={setOpen}
@@ -945,6 +963,7 @@ function PlanGrid({
   deptFilter,
   query,
   allPeriods,
+  fit,
   highlight,
   editable,
   onOpen,
@@ -960,6 +979,8 @@ function PlanGrid({
   deptFilter: number;
   query: string;
   allPeriods: boolean;
+  /** Equal rows fitted to the screen; off: rows as tall as their sections. */
+  fit: boolean;
   highlight: Set<number>;
   editable: boolean;
   onOpen: (id: number) => void;
@@ -1009,29 +1030,35 @@ function PlanGrid({
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const fit = () => {
+    const measure = () => {
       const table = el.querySelector('table');
       const head = table?.tHead?.getBoundingClientRect().height ?? 0;
       const foot = table?.tFoot?.getBoundingClientRect().height ?? 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
       // Below: the page's bottom padding.
       const room = Math.max(240, window.innerHeight - top - 36);
+      if (!fit) {
+        // Rows grow; the grid scrolls inside the screen, headers stay.
+        setRowH(ROW_FREE);
+        setWrapH(room);
+        return;
+      }
       const row = Math.max(ROW_MIN, Math.floor((room - head - foot - 2) / Math.max(1, rows.length)));
       setRowH(row);
       setWrapH(Math.min(room, head + foot + row * rows.length + 2));
     };
-    fit();
-    const ro = new ResizeObserver(fit);
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(document.body);
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', measure);
     return () => {
       ro.disconnect();
-      window.removeEventListener('resize', fit);
+      window.removeEventListener('resize', measure);
     };
-  }, [rows.length, periods.length]);
+  }, [rows.length, periods.length, fit]);
   // Chips that fit in a box; beyond that a "+N" badge in its corner.
   const boxH = rowH - 7;
-  const fits = Math.max(1, Math.floor((boxH + 2) / (CHIP_MIN + 2)));
+  const fits = fit ? Math.max(1, Math.floor((boxH + 2) / (CHIP_MIN + 2))) : Infinity;
 
   const drop = (id: number, teacherId: number | null, periodId: number | null) => {
     const s = sections.find((x) => x.id === id);
@@ -1044,7 +1071,7 @@ function PlanGrid({
   return (
     <div className="panel pl-grid-wrap">
       <div className="ms-wrap pl-fit" ref={wrapRef} style={wrapH ? { height: wrapH } : undefined}>
-        <table className={`ms pl-grid${data.teachers.some((t) => t.departments?.length) ? ' pl-depts' : ''}`} style={{ '--cols': periods.length, '--row-h': `${rowH}px` } as React.CSSProperties}>
+        <table className={`ms pl-grid${data.teachers.some((t) => t.departments?.length) ? ' pl-depts' : ''}${fit ? '' : ' pl-free'}`} style={{ '--cols': periods.length, '--row-h': `${rowH}px` } as React.CSSProperties}>
           <thead>
             <tr>
               <th className="ms-corner" scope="col">

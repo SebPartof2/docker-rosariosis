@@ -645,6 +645,7 @@ table.list.pl-tbl td { vertical-align: top; }
 .pl-bar-info { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: var(--ink-2); }
 .pl-bar-info .pl-bad, .pl-bar-info .pl-bad b { color: #c62828; }
 .pl-bar-info .pl-allper { margin-left: auto; color: var(--ink); }
+.pl-bar-info .pl-fitchk { color: var(--ink); }
 .pl-find { width: 220px; }
 .pl-n { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #e0e0e0; color: var(--ink); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .pl-n.bad { background: #c62828; color: #fff; }
@@ -891,6 +892,10 @@ table.ms .ms-rowhdr b .pl-dept { display: inline; font-size: 12px; }
 .pl-more { position: absolute; top: 1px; right: 1px; z-index: 1; height: 16px; min-width: 22px; padding: 0 5px; border: 0; border-radius: 8px; background: var(--link); color: #fff; font: inherit; font-size: 11px; font-weight: 700; line-height: 16px; cursor: pointer; box-shadow: 0 0 0 2px #fff; }
 .pl-more:hover { filter: brightness(1.1); }
 .pl-box:has(.pl-more) > .ms-chip:first-child .ms-chip-title { padding-right: 22px; }
+/* Fit to screen off: --row-h is the smallest row; rows grow with their sections. */
+table.ms.pl-grid.pl-free .pl-rowbox { height: auto; min-height: calc(var(--row-h) - 9px); }
+table.ms.pl-grid.pl-free .pl-box { height: auto; min-height: calc(var(--row-h) - 7px); }
+table.ms.pl-grid.pl-free .pl-box > .ms-chip { flex: 0 0 auto; min-height: 36px; max-height: none; }
 
 /* ---------- Departments ---------- */
 .dp-intro { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
