@@ -5,7 +5,8 @@
  *
  * - next_msg_threads: conversations (subject, school, last message time).
  * - next_msg_participants: who is in a conversation; LAST_READ_ID is the last
- *   message they have read, ARCHIVED hides it from their inbox until a new message.
+ *   message they have read, ARCHIVED hides it from their inbox until a new message,
+ *   STARRED keeps it in their Starred folder.
  * - next_msg_messages: the messages.
  *
  * Staff IDs change at Rollover: a user's earlier IDs (staff.ROLLOVER_ID chain)
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS next_msg_participants (
 	staff_id integer NOT NULL,
 	last_read_id integer NOT NULL DEFAULT 0,
 	archived boolean NOT NULL DEFAULT false,
+	starred boolean NOT NULL DEFAULT false,
 	PRIMARY KEY (thread_id, staff_id)
 );
 

@@ -32,6 +32,15 @@ function NextMsgInstall()
 	if ( ! DBGetOne( "SELECT 1 WHERE to_regclass('next_msg_messages') IS NOT NULL" ) )
 	{
 		DBQuery( file_get_contents( __DIR__ . '/../messaging.sql' ) );
+
+		return;
+	}
+
+	// Added after the first release.
+	if ( ! DBGetOne( "SELECT 1 FROM information_schema.columns
+		WHERE table_name='next_msg_participants' AND column_name='starred'" ) )
+	{
+		DBQuery( "ALTER TABLE next_msg_participants ADD COLUMN starred boolean NOT NULL DEFAULT false" );
 	}
 }
 
@@ -170,12 +179,16 @@ function _nextMsgParticipants( $thread_ids )
 /**
  * The user's conversations
  *
- * @param string $box         inbox, archived or all.
+ * The inbox holds the conversations with a message from someone else: one the
+ * user started waits in Sent until somebody answers.
+ *
+ * @param string $box         inbox, starred, sent (every conversation the user
+ *                            wrote in), archived or all.
  * @param string $query       Words to find in the subject, messages or names.
  * @param bool   $unread_only Only conversations with unread messages.
  * @param int    $limit       At most (1-200).
  *
- * @return array { threads: [ { id, subject, lastMessageAt, archived, unread, participants, last: { staffId, name, mine, body } } ], unread }
+ * @return array { threads: [ { id, subject, lastMessageAt, archived, starred, unread, participants, last: { staffId, name, mine, body } } ], unread }
  */
 function NextMsgThreads( $box = 'inbox', $query = '', $unread_only = false, $limit = 100 )
 {
@@ -183,9 +196,31 @@ function NextMsgThreads( $box = 'inbox', $query = '', $unread_only = false, $lim
 
 	$me = _nextMsgMeSQL();
 
-	$having = $box === 'archived' ? 'BOOL_AND(p.ARCHIVED)' : ( $box === 'all' ? 'TRUE' : 'NOT BOOL_AND(p.ARCHIVED)' );
+	$having = 'TRUE';
 
 	$where = '';
+
+	if ( $box === 'archived' )
+	{
+		$having = 'BOOL_AND(p.ARCHIVED)';
+	}
+	elseif ( $box === 'starred' )
+	{
+		$having = 'BOOL_OR(p.STARRED)';
+	}
+	elseif ( $box === 'sent' )
+	{
+		$where .= " AND EXISTS (SELECT 1 FROM next_msg_messages mm
+			WHERE mm.THREAD_ID=t.ID AND mm.STAFF_ID IN (" . $me . "))";
+	}
+	elseif ( $box !== 'all' )
+	{
+		// Inbox: not archived, and someone else wrote in it.
+		$having = 'NOT BOOL_AND(p.ARCHIVED)';
+
+		$where .= " AND EXISTS (SELECT 1 FROM next_msg_messages mm
+			WHERE mm.THREAD_ID=t.ID AND mm.STAFF_ID NOT IN (" . $me . "))";
+	}
 
 	foreach ( preg_split( '/\s+/u', trim( (string) $query ), -1, PREG_SPLIT_NO_EMPTY ) as $word )
 	{
@@ -200,7 +235,7 @@ function NextMsgThreads( $box = 'inbox', $query = '', $unread_only = false, $lim
 	$limit = max( 1, min( 200, (int) $limit ) );
 
 	$rows = DBGet( "SELECT t.ID,t.SUBJECT,t.LAST_MESSAGE_AT,BOOL_AND(p.ARCHIVED) AS ARCHIVED,
-		MAX(p.LAST_READ_ID) AS LAST_READ,
+		BOOL_OR(p.STARRED) AS STARRED,MAX(p.LAST_READ_ID) AS LAST_READ,
 		(SELECT COUNT(1) FROM next_msg_messages m
 			WHERE m.THREAD_ID=t.ID
 			AND m.STAFF_ID NOT IN (" . $me . ")
@@ -262,6 +297,7 @@ function NextMsgThreads( $box = 'inbox', $query = '', $unread_only = false, $lim
 			'subject' => $row['SUBJECT'],
 			'lastMessageAt' => substr( $row['LAST_MESSAGE_AT'], 0, 19 ),
 			'archived' => _nextMsgBool( $row['ARCHIVED'] ),
+			'starred' => _nextMsgBool( $row['STARRED'] ),
 			'unread' => (int) $row['UNREAD'],
 			'participants' => isset( $participants[ $id ] ) ? $participants[ $id ] : [],
 			'last' => isset( $last[ $id ] ) ? $last[ $id ] : null,
@@ -318,7 +354,8 @@ function _nextMsgOwnThread( $id )
 {
 	NextMsgInstall();
 
-	$row = DBGet( "SELECT t.ID,t.SUBJECT,t.CREATED_AT,BOOL_AND(p.ARCHIVED) AS ARCHIVED,MAX(p.LAST_READ_ID) AS LAST_READ
+	$row = DBGet( "SELECT t.ID,t.SUBJECT,t.CREATED_AT,BOOL_AND(p.ARCHIVED) AS ARCHIVED,
+		BOOL_OR(p.STARRED) AS STARRED,MAX(p.LAST_READ_ID) AS LAST_READ
 		FROM next_msg_threads t
 		JOIN next_msg_participants p ON p.THREAD_ID=t.ID AND p.STAFF_ID IN (" . _nextMsgMeSQL() . ")
 		WHERE t.ID='" . (int) $id . "'
@@ -338,7 +375,7 @@ function _nextMsgOwnThread( $id )
  * @param int  $id        Conversation ID.
  * @param bool $mark_read Mark its messages read.
  *
- * @return array { id, subject, archived, participants, firstUnreadId, messages: [ { id, staffId, name, mine, body, createdAt } ], unread }
+ * @return array { id, subject, archived, starred, participants, firstUnreadId, messages: [ { id, staffId, name, mine, body, createdAt } ], unread }
  */
 function NextMsgThread( $id, $mark_read = true )
 {
@@ -395,6 +432,7 @@ function NextMsgThread( $id, $mark_read = true )
 		'id' => $id,
 		'subject' => $thread['SUBJECT'],
 		'archived' => _nextMsgBool( $thread['ARCHIVED'] ),
+		'starred' => _nextMsgBool( $thread['STARRED'] ),
 		'participants' => isset( $participants[ $id ] ) ? $participants[ $id ] : [],
 		'firstUnreadId' => $first_unread,
 		'messages' => $messages,
@@ -628,5 +666,29 @@ function NextMsgArchive( $body )
 		'threadId' => (int) $thread['ID'],
 		'archived' => $archived,
 		'unread' => NextMsgUnreadCount(),
+	];
+}
+
+/**
+ * Star or unstar a conversation, for the user only
+ *
+ * @param array $body { threadId, starred }
+ *
+ * @return array { threadId, starred }
+ */
+function NextMsgStar( $body )
+{
+	$thread = _nextMsgOwnThread( isset( $body['threadId'] ) ? (int) $body['threadId'] : 0 );
+
+	$starred = ! empty( $body['starred'] );
+
+	DBQuery( "UPDATE next_msg_participants
+		SET STARRED=" . ( $starred ? 'TRUE' : 'FALSE' ) . "
+		WHERE THREAD_ID='" . (int) $thread['ID'] . "'
+		AND STAFF_ID IN (" . _nextMsgMeSQL() . ")" );
+
+	return [
+		'threadId' => (int) $thread['ID'],
+		'starred' => $starred,
 	];
 }

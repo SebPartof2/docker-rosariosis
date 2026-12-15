@@ -451,6 +451,7 @@ export interface MsgThreadSummary {
   subject: string;
   lastMessageAt: string;
   archived: boolean;
+  starred: boolean;
   unread: number;
   /** Everyone but the user. */
   participants: MsgPerson[];
@@ -467,6 +468,7 @@ export interface MsgThread {
   id: number;
   subject: string;
   archived: boolean;
+  starred: boolean;
   participants: MsgPerson[];
   /** First message the user had not read, before opening it. */
   firstUnreadId: number | null;
@@ -963,11 +965,13 @@ export const api = {
   teacherRules: () => request<TeacherRulesPage>('GET', 'teacher-rules'),
   saveTeacherRule: (staffId: number, rule: Partial<TeacherRule> & { remove?: boolean }) =>
     request<{ rules: TeacherRules }>('POST', 'teacher-rules', {}, { staffId, ...rule }),
-  messages: (box: 'inbox' | 'archived' | 'all', q: string) =>
+  messages: (box: 'inbox' | 'starred' | 'sent' | 'archived' | 'all', q: string) =>
     request<{ threads: MsgThreadSummary[]; unread: number }>('GET', 'messages', { box, ...(q ? { q } : {}) }),
   messageThread: (id: number) => request<MsgThread>('GET', 'message-thread', { id }),
   messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; body: string }) =>
     request<MsgThread>('POST', 'message-send', {}, body),
+  messageStar: (threadId: number, starred: boolean) =>
+    request<{ threadId: number; starred: boolean }>('POST', 'message-star', {}, { threadId, starred }),
   messageArchive: (threadId: number, archived: boolean) =>
     request<{ threadId: number; archived: boolean; unread: number }>('POST', 'message-archive', {}, { threadId, archived }),
   messageRecipients: () => request<MsgRecipients>('GET', 'message-recipients'),

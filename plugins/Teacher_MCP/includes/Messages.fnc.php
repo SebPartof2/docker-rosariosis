@@ -31,7 +31,7 @@ function TeacherMcpMessageTools()
 			'messages' => true,
 			'write' => null,
 			'properties' => [
-				'box' => [ 'type' => 'string', 'enum' => [ 'inbox', 'archived', 'all' ], 'description' => 'Inbox (default), archived, or all.' ],
+				'box' => [ 'type' => 'string', 'enum' => [ 'inbox', 'starred', 'sent', 'archived', 'all' ], 'description' => 'Inbox (default: conversations someone else wrote in, not archived), starred, sent (every conversation the teacher wrote in, including those still waiting for an answer), archived, or all.' ],
 				'unread_only' => [ 'type' => 'boolean', 'description' => 'Only conversations with unread messages.' ],
 				'query' => [ 'type' => 'string', 'description' => 'Words to find in subjects, messages or names.' ],
 				'limit' => [ 'type' => 'integer', 'description' => 'At most this many conversations (default 30, at most 100).' ],
@@ -116,6 +116,7 @@ function _teacherMcpThread( $thread )
 		'thread_id' => $thread['id'],
 		'subject' => $thread['subject'],
 		'archived' => $thread['archived'],
+		'starred' => $thread['starred'],
 		'with' => array_column( $thread['participants'], 'name' ),
 		'first_unread_message_id' => $thread['firstUnreadId'],
 		'messages' => array_map( function( $m )
@@ -140,7 +141,7 @@ function _teacherMcpThread( $thread )
  */
 function TeacherMcpToolListMessages( $args )
 {
-	$box = isset( $args['box'] ) && in_array( $args['box'], [ 'inbox', 'archived', 'all' ], true ) ? $args['box'] : 'inbox';
+	$box = isset( $args['box'] ) && in_array( $args['box'], [ 'inbox', 'starred', 'sent', 'archived', 'all' ], true ) ? $args['box'] : 'inbox';
 
 	$limit = TeacherMcpArgInt( $args, 'limit' );
 
@@ -162,6 +163,7 @@ function TeacherMcpToolListMessages( $args )
 				'last_message_at' => $t['lastMessageAt'],
 				'unread' => $t['unread'],
 				'archived' => $t['archived'],
+				'starred' => $t['starred'],
 				'last_message' => $t['last'] ? ( $t['last']['mine'] ? 'The teacher' : $t['last']['name'] ) . ': ' . $t['last']['body'] : null,
 			];
 		}, $result['threads'] ),

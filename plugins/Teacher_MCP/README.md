@@ -87,7 +87,7 @@ connector has more than one teacher, and optional when it has one.
 | `find_attendance_students` | Students enrolled today by name or ID, grade level | Office absences |
 | `get_student_attendance` | A student's daily state and period codes (office or teacher entry, reason), up to 62 days | Office absences |
 | `add_office_absences` | An office code for up to 1,000 students and 31 school days, all or some periods | Office absences |
-| `list_messages` | The teacher's conversations: subject, people, last message, unread counts; inbox, archived or all; search | Messages |
+| `list_messages` | The teacher's conversations: subject, people, last message, unread counts; inbox, starred, sent, archived or all; search | Messages |
 | `read_message_thread` | One conversation's messages; left unread unless `mark_read` | Messages |
 | `list_message_recipients` | Staff (with departments) and departments the teacher can write to | Messages |
 | `send_message` | New conversation to staff and/or departments | Messages |

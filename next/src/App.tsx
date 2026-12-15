@@ -634,7 +634,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     content = (
       <MessagesPage
         thread={id === 'new' ? 'new' : cp || undefined}
-        box={route.query.get('box') === 'archived' ? 'archived' : 'inbox'}
+        box={(['starred', 'sent', 'archived'] as const).find((b) => b === route.query.get('box')) ?? 'inbox'}
         q={route.query.get('q') ?? ''}
       />
     );

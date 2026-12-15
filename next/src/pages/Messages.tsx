@@ -6,7 +6,14 @@ import { Icon } from '../icons';
 import { href, navigate, replaceRoute, setUnsaved } from '../router';
 import { refreshUnread, setUnread, useUnread } from '../unread';
 
-type Box = 'inbox' | 'archived';
+type Box = 'inbox' | 'starred' | 'sent' | 'archived';
+
+const BOXES: { box: Box; label: string; empty: string }[] = [
+  { box: 'inbox', label: 'Inbox', empty: 'No messages yet. A conversation you start shows here once someone answers.' },
+  { box: 'starred', label: 'Starred', empty: 'No starred conversations.' },
+  { box: 'sent', label: 'Sent', empty: 'You have not written any message yet.' },
+  { box: 'archived', label: 'Archived', empty: 'No archived conversations.' },
+];
 
 /** "3:05 PM" today, "Dec 14" this year, else "12/14/2025". */
 function when(ts: string, today: string): string {
@@ -43,6 +50,8 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
   const [threads, setThreads] = useState<MsgThreadSummary[] | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState(q);
+  // A star toggled in the list, for the open conversation's header.
+  const [starred, setStarred] = useState<{ id: number; starred: boolean } | null>(null);
   const unread = useUnread();
   const today = realToday();
 
@@ -76,12 +85,11 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
           <Icon name="mail" size={18} /> New message
         </button>
         <div className="seg" role="group" aria-label="Folder">
-          <button type="button" aria-pressed={box === 'inbox'} onClick={() => navigate('/messages')}>
-            Inbox
-          </button>
-          <button type="button" aria-pressed={box === 'archived'} onClick={() => navigate('/messages', { box: 'archived' })}>
-            Archived
-          </button>
+          {BOXES.map((b) => (
+            <button key={b.box} type="button" aria-pressed={box === b.box} onClick={() => navigate('/messages', { box: b.box === 'inbox' ? undefined : b.box })}>
+              {b.label}
+            </button>
+          ))}
         </div>
         <input
           className="input msg-search"
@@ -98,7 +106,7 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
       {error && !threads && <div className="empty">{error}</div>}
       {!threads && !error && <div className="empty">Loading…</div>}
       {threads && threads.length === 0 && (
-        <div className="empty">{q ? 'No conversation matches.' : box === 'archived' ? 'No archived conversations.' : 'No messages yet.'}</div>
+        <div className="empty">{q ? 'No conversation matches.' : BOXES.find((b) => b.box === box)?.empty}</div>
       )}
       {threads && threads.length > 0 && (
         <ul className="msg-threads">
@@ -122,6 +130,15 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
                   </span>
                 )}
               </a>
+              <StarButton
+                className="msg-row-star"
+                starred={t.starred}
+                onChange={(starred) => {
+                  setThreads((list) => (list ? (box === 'starred' && !starred ? list.filter((x) => x.id !== t.id) : list.map((x) => (x.id === t.id ? { ...x, starred } : x))) : list));
+                  setStarred({ id: t.id, starred });
+                }}
+                threadId={t.id}
+              />
             </li>
           ))}
         </ul>
@@ -142,6 +159,7 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
               id={thread}
               today={today}
               onBack={() => go('/messages')}
+              starredChange={starred}
               onChanged={(t) => setThreads((list) => (list ? list.map((x) => (x.id === t.id ? { ...x, ...t } : x)) : list))}
               onArchived={() => {
                 setThreads((list) => (list ? list.filter((x) => x.id !== thread) : list));
@@ -166,9 +184,12 @@ function ThreadView({
   onBack,
   onChanged,
   onArchived,
+  starredChange,
 }: {
   id: number;
   today: string;
+  /** Star toggled in the list. */
+  starredChange: { id: number; starred: boolean } | null;
   onBack: () => void;
   onChanged: (t: Partial<MsgThreadSummary> & { id: number }) => void;
   onArchived: () => void;
@@ -204,6 +225,11 @@ function ThreadView({
     setUnsaved(reply.trim() !== '');
     return () => setUnsaved(false);
   }, [reply]);
+
+  // A star toggled in the list.
+  useEffect(() => {
+    if (starredChange && starredChange.id === id) setThread((t) => (t ? { ...t, starred: starredChange.starred } : t));
+  }, [starredChange, id]);
 
   if (error) return <div className="empty">{error}</div>;
   if (!thread) return <div className="empty">Loading…</div>;
@@ -246,6 +272,15 @@ function ThreadView({
             {thread.participants.length + 1} people: you, {names(thread.participants)}
           </div>
         </div>
+        <StarButton
+          className="msg-head-star"
+          threadId={thread.id}
+          starred={thread.starred}
+          onChange={(starred) => {
+            setThread({ ...thread, starred });
+            onChanged({ id: thread.id, starred });
+          }}
+        />
         <button type="button" className="btn" onClick={archive}>
           {thread.archived ? 'Move to inbox' : 'Archive'}
         </button>
@@ -456,5 +491,32 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
         </button>
       </div>
     </form>
+  );
+}
+
+/** Star or unstar a conversation, for the user only. */
+function StarButton({ threadId, starred, onChange, className }: { threadId: number; starred: boolean; onChange: (starred: boolean) => void; className?: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className={`msg-star${starred ? ' on' : ''}${className ? ` ${className}` : ''}`}
+      aria-pressed={starred}
+      aria-label={starred ? 'Starred' : 'Star'}
+      title={starred ? 'Unstar' : 'Star'}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        onChange(!starred);
+        try {
+          await api.messageStar(threadId, !starred);
+        } catch {
+          onChange(starred);
+        }
+        setBusy(false);
+      }}
+    >
+      <Icon name={starred ? 'star' : 'starLine'} size={20} />
+    </button>
   );
 }

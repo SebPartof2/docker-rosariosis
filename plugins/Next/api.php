@@ -66,10 +66,11 @@
  * GET  api.php?action=grad-report[&grade=ID]    8th or 12th grade class: who graduates, GPA, class rank
  *
  * Teachers and admins, internal messages (Messaging.fnc.php):
- * GET  api.php?action=messages[&box=inbox|archived|all][&q=TEXT][&unread=1]
+ * GET  api.php?action=messages[&box=inbox|starred|sent|archived|all][&q=TEXT][&unread=1]
  * GET  api.php?action=message-thread&id=ID      Marks it read
  * POST api.php?action=message-send      { threadId, body } reply, or { subject, staffIds, departmentIds, body } new
  * POST api.php?action=message-archive   { threadId, archived }
+ * POST api.php?action=message-star      { threadId, starred }
  * GET  api.php?action=message-recipients   Staff and departments to write to
  * GET  api.php?action=message-unread       { unread }
  *
@@ -171,7 +172,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'departments', 'department-save', 'department-delete', 'department-member' ];
 
 // Actions for teachers and administrators alike.
-$both_actions = [ 'messages', 'message-thread', 'message-send', 'message-archive', 'message-recipients', 'message-unread' ];
+$both_actions = [ 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -455,6 +456,7 @@ switch ( $method . ' ' . $action )
 	case 'GET message-thread':
 	case 'POST message-send':
 	case 'POST message-archive':
+	case 'POST message-star':
 	case 'GET message-recipients':
 	case 'GET message-unread':
 
@@ -465,13 +467,14 @@ switch ( $method . ' ' . $action )
 		{
 			case 'GET messages':
 				NextApiSend( 200, NextMsgThreads(
-					isset( $_GET['box'] ) && in_array( $_GET['box'], [ 'inbox', 'archived', 'all' ], true ) ? $_GET['box'] : 'inbox',
+					isset( $_GET['box'] ) && in_array( $_GET['box'], [ 'inbox', 'starred', 'sent', 'archived', 'all' ], true ) ? $_GET['box'] : 'inbox',
 					isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? $_GET['q'] : '',
 					! empty( $_GET['unread'] )
 				) );
 			case 'GET message-thread': NextApiSend( 200, NextMsgThread( NextApiIntParam( 'id' ) ) );
 			case 'POST message-send': NextApiSend( 200, NextMsgSend( NextApiJsonBody() ) );
 			case 'POST message-archive': NextApiSend( 200, NextMsgArchive( NextApiJsonBody() ) );
+			case 'POST message-star': NextApiSend( 200, NextMsgStar( NextApiJsonBody() ) );
 			case 'GET message-recipients': NextApiSend( 200, NextMsgRecipients() );
 			case 'GET message-unread': NextApiSend( 200, [ 'unread' => NextMsgUnreadCount() ] );
 		}

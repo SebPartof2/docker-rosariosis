@@ -88,8 +88,9 @@ where it has them:
   sub-department, or no department.
 - Messages (teachers and admins): internal staff conversations with a subject,
   sent to people or departments (their members this year, sub-departments
-  included). Each participant has their own read state and archive; a new
-  message brings a conversation back to the inbox. A user's earlier staff IDs
+  included). Each participant has their own read state, star and archive; a new
+  message brings a conversation back to the inbox. A conversation the user
+  started waits in Sent, not the inbox, until someone answers. A user's earlier staff IDs
   (`ROLLOVER_ID` chain) count as theirs, so conversations carry over to the next
   year. Plain text, up to 10,000 characters. Tables `next_msg_threads`,
   `next_msg_participants` and `next_msg_messages` (`messaging.sql`) are created
