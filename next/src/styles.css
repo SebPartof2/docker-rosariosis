@@ -896,6 +896,10 @@ table.ms .ms-rowhdr b .pl-dept { display: inline; font-size: 12px; }
 table.ms.pl-grid.pl-free .pl-rowbox { height: auto; min-height: calc(var(--row-h) - 9px); }
 table.ms.pl-grid.pl-free .pl-box { height: auto; min-height: calc(var(--row-h) - 7px); }
 table.ms.pl-grid.pl-free .pl-box > .ms-chip { flex: 0 0 auto; min-height: 36px; max-height: none; }
+/* ...and the period columns stretch to read course names, scrolling sideways when needed. */
+table.ms.pl-grid.pl-free { width: max(100%, calc(160px + var(--cols) * 150px)); }
+table.ms.pl-grid.pl-free.pl-depts { width: max(100%, calc(250px + var(--cols) * 150px)); }
+@media (max-width: 760px) { table.ms.pl-grid.pl-free { min-width: calc(128px + var(--cols) * 120px); } }
 
 /* ---------- Departments ---------- */
 .dp-intro { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
