@@ -24,6 +24,7 @@ import {
   Target,
   TennisBall,
   Timer,
+  TreePalm,
   Trophy,
   Video,
   Volleyball,
@@ -69,6 +70,8 @@ import {
  */
 const RULES: [RegExp, LucideIcon][] = [
   [/\blunch|breakfast|cafeteria/i, Utensils],
+  // The school's Hawaiian-themed homeroom.
+  [/\bohana\b|\baloha\b|hawai/i, TreePalm],
   [/advisory|homeroom|seminar|study hall|counsel/i, Users],
   // Sports, before the academic rules: "Sports Marketing" or "Sports Psychology"
   // belong to the sport, and a team's subject ("Soccer (Girls)") names it.
