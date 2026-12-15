@@ -716,6 +716,8 @@ export interface SwapOption extends SwapSection {
   seats: { filled: number; total: number } | null;
   full: boolean;
   sameCourse: boolean;
+  /** Same subject as the class being swapped (another course). */
+  sameSubject: boolean;
   /** The student's other classes that meet at the same time. */
   conflicts: string[];
   /** Already in this section. */

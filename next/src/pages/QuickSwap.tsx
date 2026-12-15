@@ -341,7 +341,8 @@ function SwapDialog({ data, picked, onClose, onDone }: { data: SwapStudent; pick
   const q = filter.trim().toLowerCase();
   const shown = options?.options.filter((o) => !q || `${o.courseTitle} ${o.sectionCode} ${o.teacher} ${o.subject}`.toLowerCase().includes(q)) ?? [];
   const same = shown.filter((o) => o.sameCourse);
-  const other = shown.filter((o) => !o.sameCourse);
+  const subject = shown.filter((o) => !o.sameCourse && o.sameSubject);
+  const other = shown.filter((o) => !o.sameCourse && !o.sameSubject);
   const warnings = chosen
     ? [
         chosen.full && `${chosen.sectionCode} is full (${chosen.seats?.filled}/${chosen.seats?.total} seats).`,
@@ -419,7 +420,11 @@ function SwapDialog({ data, picked, onClose, onDone }: { data: SwapStudent; pick
             {same.map((o) => (
               <OptionRow key={o.coursePeriodId} o={o} periodId={periodId} checked={choice === o.coursePeriodId} onPick={setChoice} />
             ))}
-            {other.length > 0 && <h3>Other courses in period {period?.shortName}</h3>}
+            {subject.length > 0 && <h3>{options.from.subject ? `Other ${options.from.subject} courses` : 'Same subject'}</h3>}
+            {subject.map((o) => (
+              <OptionRow key={o.coursePeriodId} o={o} periodId={periodId} checked={choice === o.coursePeriodId} onPick={setChoice} />
+            ))}
+            {other.length > 0 && <h3>{same.length + subject.length > 0 ? 'Other subjects' : 'Other courses'} in period {period?.shortName}</h3>}
             {other.map((o) => (
               <OptionRow key={o.coursePeriodId} o={o} periodId={periodId} checked={choice === o.coursePeriodId} onPick={setChoice} />
             ))}

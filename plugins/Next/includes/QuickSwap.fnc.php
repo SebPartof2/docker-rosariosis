@@ -281,7 +281,7 @@ function _nextQuickSwapCheck( $student_id, $cp_id, $period_id, $date )
  * @param int    $period_id  The period of that class to swap.
  * @param string $date       Switch date.
  *
- * @return array { from, dropDate, removesOld, enrolled, options: [ section + seats, full, sameCourse, conflicts, scheduled, inCourse ] }
+ * @return array { from, dropDate, removesOld, enrolled, options: [ section + seats, full, sameCourse, sameSubject, conflicts, scheduled, inCourse ] }
  */
 function NextQuickSwapOptions( $student_id, $cp_id, $period_id, $date )
 {
@@ -356,6 +356,7 @@ function NextQuickSwapOptions( $student_id, $cp_id, $period_id, $date )
 			'seats' => $total !== null ? [ 'filled' => $filled, 'total' => $total ] : null,
 			'full' => $total !== null && $filled >= $total,
 			'sameCourse' => $option['courseId'] === $from['courseId'],
+			'sameSubject' => (int) $row['SUBJECT_ID'] === (int) $from['_row']['SUBJECT_ID'],
 			'conflicts' => array_values( array_unique( $conflicts ) ),
 			'scheduled' => in_array( $id, $scheduled, true ),
 			// Already taking the course in another section.
@@ -365,8 +366,9 @@ function NextQuickSwapOptions( $student_id, $cp_id, $period_id, $date )
 
 	usort( $list, function( $a, $b )
 	{
-		return [ ! $a['sameCourse'], mb_strtolower( $a['courseTitle'] ), $a['sectionCode'], $a['teacher'] ]
-			<=> [ ! $b['sameCourse'], mb_strtolower( $b['courseTitle'] ), $b['sectionCode'], $b['teacher'] ];
+		// Same course, then the same subject, then the rest.
+		return [ ! $a['sameCourse'], ! $a['sameSubject'], mb_strtolower( $a['courseTitle'] ), $a['sectionCode'], $a['teacher'] ]
+			<=> [ ! $b['sameCourse'], ! $b['sameSubject'], mb_strtolower( $b['courseTitle'] ), $b['sectionCode'], $b['teacher'] ];
 	} );
 
 	$enrolled = (bool) DBGetOne( "SELECT 1

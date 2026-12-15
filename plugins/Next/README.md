@@ -58,7 +58,7 @@ where it has them:
   Gradebook. Report card grades are the posted `student_report_card_grades`.
 - Quick Swap (admin): pick a student, select a class in one of their periods,
   set the switch date, then pick another section that meets that period with a
-  term running on that date (seats on the date, schedule conflicts and "already
+  term running on that date (same course first, then the same subject; seats on the date, schedule conflicts and "already
   takes this course" are flagged; the swap is still allowed). Needs Students >
   Student Info to find the student and Scheduling > Schedule to look (edit to
   swap). In one query (all or nothing): the old section ends the day before the
