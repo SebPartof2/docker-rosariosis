@@ -469,27 +469,50 @@ function Schedule({ classes, today, all, studentId }: { classes: StudentClass[];
 // Grades
 // ---------------------------------------------------------------------------
 
-function Grades({ studentId, mp, cp }: { studentId: number; mp?: number; cp?: number }) {
+/**
+ * Where the grades come from: the Student Profile (admins), or an intervention
+ * (its team), which also has its own route and no report card.
+ */
+export interface GradesSource {
+  grades: (mp?: number) => Promise<StudentGrades>;
+  course: (cp: number, mp: number) => Promise<StudentCourseBreakdown>;
+  route: string;
+  reportCard: boolean;
+  onLoad?: (data: StudentGrades) => void;
+}
+
+export function Grades({ studentId, mp, cp, source }: { studentId: number; mp?: number; cp?: number; source?: GradesSource }) {
   const [data, setData] = useState<StudentGrades | null>(null);
   const [error, setError] = useState('');
+  const src: GradesSource = source ?? {
+    grades: (m) => api.studentGrades(studentId, m),
+    course: (c, m) => api.studentCourse(studentId, c, m),
+    route: `/students/${studentId}/grades`,
+    reportCard: true,
+  };
 
   useEffect(() => {
     let live = true;
-    api
-      .studentGrades(studentId, mp)
-      .then((d) => live && setData(d))
+    src
+      .grades(mp)
+      .then((d) => {
+        if (!live) return;
+        setData(d);
+        src.onLoad?.(d);
+      })
       .catch(() => live && setError('Could not load grades.'));
     return () => {
       live = false;
     };
-  }, [studentId, mp]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId, mp, src.route]);
 
   if (error) return <div className="notice err">{error}</div>;
   if (!data) return <div className="panel empty">Loading…</div>;
 
   const qid = data.markingPeriod.id;
   const go = (q: { mp?: number; cp?: number }) =>
-    replaceRoute(`/students/${studentId}/grades`, {
+    replaceRoute(src.route, {
       mp: q.mp ?? mp,
       cp: q.cp,
     });
@@ -549,7 +572,7 @@ function Grades({ studentId, mp, cp }: { studentId: number; mp?: number; cp?: nu
                   {open && (
                     <tr className="stu-break-row">
                       <td colSpan={6}>
-                        <Breakdown studentId={studentId} coursePeriodId={c.coursePeriodId} mp={qid} />
+                        <Breakdown key={`${c.coursePeriodId}-${qid}`} load={() => src.course(c.coursePeriodId, qid)} />
                       </td>
                     </tr>
                   )}
@@ -561,7 +584,7 @@ function Grades({ studentId, mp, cp }: { studentId: number; mp?: number; cp?: nu
         {data.courses.length === 0 && <div className="empty">No graded courses in {data.markingPeriod.title}.</div>}
       </div>
 
-      <ReportCard data={data} />
+      {src.reportCard && <ReportCard data={data} />}
     </>
   );
 }
@@ -586,21 +609,22 @@ const STATUS: Record<StudentCourseBreakdown['assignments'][number]['status'], st
 };
 
 /** One course's grade book for the student: categories, then every assignment of the quarter. */
-function Breakdown({ studentId, coursePeriodId, mp }: { studentId: number; coursePeriodId: number; mp: number }) {
+function Breakdown({ load }: { load: () => Promise<StudentCourseBreakdown> }) {
   const [data, setData] = useState<StudentCourseBreakdown | null>(null);
   const [error, setError] = useState('');
   const [category, setCategory] = useState(0);
 
   useEffect(() => {
     let live = true;
-    api
-      .studentCourse(studentId, coursePeriodId, mp)
+    load()
       .then((d) => live && setData(d))
       .catch(() => live && setError('Could not load this grade book.'));
     return () => {
       live = false;
     };
-  }, [studentId, coursePeriodId, mp]);
+    // Keyed by course and quarter: loads once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const types = useMemo(() => new Map((data?.types ?? []).map((t) => [t.id, t])), [data]);
 

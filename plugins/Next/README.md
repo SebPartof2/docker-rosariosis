@@ -113,6 +113,26 @@ where it has them:
   `next_msg_participants` and `next_msg_messages` (`messaging.sql`) are created
   on first use. The app polls `message-unread` every minute for the header and
   menu badges. Teacher MCP tools use the same functions (`includes/Messaging.fnc.php`).
+- Interventions (teachers and admins, `includes/Interventions.fnc.php`): an
+  administrator (Students > Student Info) opens one for a student with a start
+  date and a case manager (any admin or teacher of the school year), adds
+  intervenists, changes the case manager, and closes or reopens it (one open
+  intervention per student; a closed one is read-only). The team: the case
+  manager, the intervenists and the student's teachers (today's classes, main or
+  secondary teacher). Teachers see only the interventions whose team they are on;
+  administrators see all. The page shows the student's Program and Position
+  (student fields with those titles), Dorm and DA (course and teacher of the
+  class in period ADV / Advisory), Ohana (teacher of the class in period O /
+  Ohana), each class's grade book total by quarter with their average, and opens
+  each grade book. Team members post in the log (newest first; notes are never
+  edited); the case manager, intervenists and administrators keep the
+  accommodations. A note written by someone else after the user last opened the
+  intervention is unread: `message-unread` also answers `interventions`, the red
+  badge on Interventions in the menu (open interventions; all of them for
+  administrators). Tables `next_interventions`, `next_intervention_staff`,
+  `next_intervention_notes`, `next_intervention_accommodations` and
+  `next_intervention_reads` (`interventions.sql`) are created on first use.
+  Teacher MCP tools use the same functions.
 - Mode and theme: `NEXT_MODE` (`school` or `sports`, `includes/Sports.fnc.php`)
   is answered as `mode` by `action=session`. `theme.php` sets the color theme
   (`NEXT_THEME`, blue by default in sports mode) before the app loads.

@@ -170,6 +170,13 @@ function TeacherMcpInitialize( $params, $connector )
 			'share them only with the teacher. Confirm recipients and text with the user before sending, and report what you sent.';
 	}
 
+	if ( $teachers )
+	{
+		$requests .= ' Student interventions (Next > Interventions), as the teacher (teacher_id), only those whose team the teacher is on: ' .
+			'list_interventions, get_intervention, add_intervention_note (notes cannot be edited: confirm the text first) and ' .
+			'add_intervention_accommodation (case manager and intervenists only).';
+	}
+
 	return [
 		'protocolVersion' => $version,
 		'capabilities' => [ 'tools' => [ 'listChanged' => false ] ],
@@ -338,13 +345,16 @@ function TeacherMcpNextErrorText( NextApiError $e, $owner = false )
 		'config_admin_override' => 'Administrators set the grade book configuration: the teacher cannot change it.',
 		'bad_date' => 'Bad date: use YYYY-MM-DD.',
 		'thread_not_found' => 'Conversation not found among this teacher\'s messages (see list_messages).',
-		'body_required' => 'The message text is empty.',
-		'body_too_long' => 'The message is longer than 10,000 characters.',
+		'body_required' => 'The text is empty.',
+		'body_too_long' => 'The text is too long (messages and notes: 10,000 characters; accommodations: 500).',
 		'subject_required' => 'A new conversation needs a subject.',
 		'no_recipients' => 'No one to send to: give staff_ids or department_ids with members (see list_message_recipients). The teacher cannot write only to themselves.',
 		'bad_recipient' => 'Unknown staff_id: not a teacher or administrator of the school this school year (see list_message_recipients).',
 		'bad_department' => 'Unknown department_id (see list_message_recipients).',
 		'too_many_recipients' => 'More than 500 recipients.',
+		'intervention_not_found' => 'Intervention not found among this teacher\'s interventions (see list_interventions).',
+		'intervention_closed' => 'This intervention is closed: it is read-only.',
+		'accommodations_not_allowed' => 'Only the intervention\'s case manager and intervenists can add accommodations.',
 	];
 
 	$code = (string) issetVal( $e->body['error'], 'error' );
@@ -378,7 +388,7 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	{
 		$all = TeacherMcpTools();
 
-		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests', 'messages' => 'read or send messages' ];
+		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests', 'messages' => 'read or send messages', 'interventions' => 'write in interventions' ];
 
 		return isset( $all[ $name ] ) ?
 			TeacherMcpRpcResult( $id, [

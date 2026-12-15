@@ -509,6 +509,21 @@ function NextAdminStudentGrades( $student_id, $mp_id )
 		NextApiSend( 403, [ 'error' => 'not_allowed' ] );
 	}
 
+	return NextStudentGradesData( $student_id, $mp_id );
+}
+
+/**
+ * NextAdminStudentGrades() without its permission checks: the caller checks
+ * (interventions: the student's team)
+ *
+ * @param int  $student_id  Student ID.
+ * @param int  $mp_id       Quarter ID, 0 for the current one.
+ * @param bool $report_card Add the report card.
+ *
+ * @return array
+ */
+function NextStudentGradesData( $student_id, $mp_id, $report_card = true )
+{
 	$quarters = NextGradebookQuarters();
 
 	if ( ! $quarters )
@@ -539,7 +554,7 @@ function NextAdminStudentGrades( $student_id, $mp_id )
 
 			return $course;
 		}, $grades['courses'] ),
-		'reportCard' => _nextAdminStudentReportCard( $student_id ),
+		'reportCard' => $report_card ? _nextAdminStudentReportCard( $student_id ) : null,
 	];
 }
 
@@ -657,6 +672,21 @@ function NextAdminStudentCourse( $student_id, $course_period_id, $mp_id )
 		NextApiSend( 403, [ 'error' => 'not_allowed' ] );
 	}
 
+	return NextStudentCourseData( $student_id, $course_period_id, $mp_id );
+}
+
+/**
+ * NextAdminStudentCourse() without its permission checks: the caller checks
+ * (interventions: the student's team)
+ *
+ * @param int $student_id       Student ID.
+ * @param int $course_period_id Course period ID.
+ * @param int $mp_id            Quarter ID, 0 for the current one.
+ *
+ * @return array
+ */
+function NextStudentCourseData( $student_id, $course_period_id, $mp_id )
+{
 	$mp_id = NextGradebookMP( $mp_id );
 
 	if ( ! $mp_id )

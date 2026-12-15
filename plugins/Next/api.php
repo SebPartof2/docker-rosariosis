@@ -75,7 +75,17 @@
  * GET  api.php?action=message-student-teachers&id=ID   A student's teachers, to write to them all
  * (message-send also takes studentIds: the teachers of those students.)
  * GET  api.php?action=message-recipients   Staff and departments to write to
- * GET  api.php?action=message-unread       { unread }
+ * GET  api.php?action=message-unread       { unread, interventions } (unread intervention log notes)
+ *
+ * Teachers and admins, student interventions (Interventions.fnc.php; teachers: those whose team they are on):
+ * GET  api.php?action=interventions[&status=open|closed|all][&q=TEXT]
+ * POST api.php?action=intervention-create   { studentId, startDate, caseManagerId }   Admins
+ * GET  api.php?action=intervention&id=ID
+ * GET  api.php?action=intervention-grades&id=ID[&mp=ID]
+ * GET  api.php?action=intervention-course&id=ID&cp=ID[&mp=ID]
+ * POST api.php?action=intervention-note     { id, body }
+ * POST api.php?action=intervention-accommodation { id, body } or { id, accommodationId, remove }
+ * POST api.php?action=intervention-update   { id, addStaffId?, removeStaffId?, caseManagerId?, startDate?, status? }   Admins
  *
  * Admins, staff departments (shown in Section Planning and the Master Schedule):
  * GET  api.php?action=departments
@@ -176,7 +186,9 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'quick-swap-student', 'quick-swap-options', 'quick-swap' ];
 
 // Actions for teachers and administrators alike.
-$both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread' ];
+$both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread',
+	'interventions', 'intervention-create', 'intervention', 'intervention-grades', 'intervention-course', 'intervention-note',
+	'intervention-accommodation', 'intervention-update' ];
 
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
@@ -526,7 +538,47 @@ switch ( $method . ' ' . $action )
 			case 'POST message-star': NextApiSend( 200, NextMsgStar( NextApiJsonBody() ) );
 			case 'GET message-student-teachers': NextApiSend( 200, NextMsgStudentTeachers( NextApiIntParam( 'id' ) ) );
 			case 'GET message-recipients': NextApiSend( 200, NextMsgRecipients() );
-			case 'GET message-unread': NextApiSend( 200, [ 'unread' => NextMsgUnreadCount() ] );
+			case 'GET message-unread':
+
+				// The menu's badges: messages and intervention log notes.
+				require_once __DIR__ . '/includes/Student.fnc.php';
+				require_once __DIR__ . '/includes/Gradebook.fnc.php';
+				require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+				require_once __DIR__ . '/includes/Interventions.fnc.php';
+
+				NextApiSend( 200, [ 'unread' => NextMsgUnreadCount(), 'interventions' => NextInterventionUnread() ] );
+		}
+
+	case 'GET interventions':
+	case 'POST intervention-create':
+	case 'GET intervention':
+	case 'GET intervention-grades':
+	case 'GET intervention-course':
+	case 'POST intervention-note':
+	case 'POST intervention-accommodation':
+	case 'POST intervention-update':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/Gradebook.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+		require_once __DIR__ . '/includes/Interventions.fnc.php';
+
+		switch ( $method . ' ' . $action )
+		{
+			case 'GET interventions':
+				NextApiSend( 200, NextInterventions(
+					isset( $_GET['status'] ) && in_array( $_GET['status'], [ 'open', 'closed', 'all' ], true ) ? $_GET['status'] : 'open',
+					isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? $_GET['q'] : ''
+				) );
+			case 'POST intervention-create': NextApiSend( 200, NextInterventionCreate( NextApiJsonBody() ) );
+			case 'GET intervention': NextApiSend( 200, NextIntervention( NextApiIntParam( 'id' ), true ) );
+			case 'GET intervention-grades': NextApiSend( 200, NextInterventionGrades( NextApiIntParam( 'id' ), NextApiIntParam( 'mp' ) ) );
+			case 'GET intervention-course':
+				NextApiSend( 200, NextInterventionCourse( NextApiIntParam( 'id' ), NextApiIntParam( 'cp' ), NextApiIntParam( 'mp' ) ) );
+			case 'POST intervention-note': NextApiSend( 200, NextInterventionNote( NextApiJsonBody() ) );
+			case 'POST intervention-accommodation': NextApiSend( 200, NextInterventionAccommodation( NextApiJsonBody() ) );
+			case 'POST intervention-update': NextApiSend( 200, NextInterventionUpdate( NextApiJsonBody() ) );
 		}
 
 	case 'GET departments':

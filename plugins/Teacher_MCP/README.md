@@ -93,6 +93,10 @@ connector has more than one teacher, and optional when it has one.
 | `send_message` | New conversation to staff and/or departments | Messages |
 | `reply_message` | Reply in a conversation | Messages |
 | `archive_message_thread` | Archive or unarchive a conversation, for the teacher only | Messages |
+| `list_interventions` | Interventions whose team the teacher is on (case manager, intervenist or teacher of the student): open, closed or all; by student | |
+| `get_intervention` | One intervention: student (Program, Position), Dorm, DA, Ohana, team, accommodations, log, this quarter's grades and their average | |
+| `add_intervention_note` | A note in the intervention's log, as the teacher; notes cannot be edited. Open interventions | |
+| `add_intervention_accommodation` | An accommodation, as the teacher, if they are its case manager or an intervenist. Open interventions | |
 | `list_departments` | Staff departments and sub-departments with members and leads this school year (Next > Departments); one person's with `staff_id`. Read only; the owner must be an administrator allowed in Users > User Info or Scheduling > Courses | |
 
 Course request tools take no `teacher_id`. They follow the classic program's
@@ -162,6 +166,7 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - `includes/OfficeAttendance.fnc.php`: office absence tools.
 - `includes/Departments.fnc.php`: department tool.
 - `includes/Messages.fnc.php`: internal message tools.
+- `includes/Interventions.fnc.php`: intervention tools (Next > Interventions).
 - `install.sql`: tables (PostgreSQL).
 
 The older `MCP_Server` plugin is a separate read-only server that uses bearer

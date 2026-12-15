@@ -1034,7 +1034,7 @@ export const api = {
   messageArchive: (threadId: number, archived: boolean) =>
     request<{ threadId: number; archived: boolean; unread: number }>('POST', 'message-archive', {}, { threadId, archived }),
   messageRecipients: () => request<MsgRecipients>('GET', 'message-recipients'),
-  messageUnread: () => request<{ unread: number }>('GET', 'message-unread'),
+  messageUnread: () => request<{ unread: number; interventions: number }>('GET', 'message-unread'),
   departments: () => request<DepartmentsPage>('GET', 'departments'),
   departmentSave: (body: { id?: number; parentId?: number | null; title: string }) => request<DepartmentsPage>('POST', 'department-save', {}, body),
   departmentDelete: (id: number) => request<DepartmentsPage>('POST', 'department-delete', {}, { id }),
@@ -1436,4 +1436,80 @@ export const gradApi = {
   assign: (studentIds: number[], planId: number | null) =>
     request<{ assigned: number; planId: number | null }>('POST', 'grad-assign', {}, { studentIds, planId }),
   audit: (id: number, plan?: number) => request<GradAudit>('GET', 'grad-audit', { id, plan }),
+};
+
+// ---------------------------------------------------------------------------
+// Interventions
+// ---------------------------------------------------------------------------
+
+export type IvStaff = { staffId: number; firstName: string; lastName: string; profile: string };
+
+export interface IvListItem {
+  id: number;
+  studentId: number;
+  name: string;
+  grade: string;
+  startDate: string;
+  status: 'open' | 'closed';
+  closedAt: string | null;
+  caseManager: string | null;
+  intervenists: number;
+  notes: number;
+  lastNoteAt: string | null;
+  lastNoteBy: string | null;
+  unread: number;
+}
+
+export interface IvList {
+  canManage: boolean;
+  staff: IvStaff[];
+  today: string;
+  interventions: IvListItem[];
+}
+
+export interface IvMember {
+  staffId: number;
+  name: string;
+  lastName: string;
+  role: string;
+  caseManager: boolean;
+  intervenist: boolean;
+  addedAt: string | null;
+  addedBy: string | null;
+  classes: { period: string; courseTitle: string }[];
+}
+
+export interface Intervention {
+  id: number;
+  status: 'open' | 'closed';
+  startDate: string;
+  createdAt: string;
+  closedAt: string | null;
+  closedBy: string | null;
+  student: { studentId: number; name: string; firstName: string; lastName: string; grade: string; photo: string | null; program: string | null; position: string | null };
+  caseManager: { staffId: number; name: string };
+  dorm: string | null;
+  da: string | null;
+  ohana: string | null;
+  team: IvMember[];
+  accommodations: { id: number; body: string; by: string; createdAt: string }[];
+  notes: { id: number; body: string; staffId: number; by: string; role: string; createdAt: string }[];
+  can: { note: boolean; accommodations: boolean; manage: boolean };
+  staff: IvStaff[];
+}
+
+export type IvGrades = StudentGrades & { average: { percent: number | null; courses: number } };
+
+export const ivApi = {
+  list: (status: 'open' | 'closed' | 'all', q: string) => request<IvList>('GET', 'interventions', { status, q: q || undefined }),
+  create: (body: { studentId: number; startDate: string; caseManagerId: number }) => request<{ id: number }>('POST', 'intervention-create', {}, body),
+  get: (id: number) => request<Intervention>('GET', 'intervention', { id }),
+  grades: (id: number, mp?: number) => request<IvGrades>('GET', 'intervention-grades', { id, mp }),
+  course: (id: number, cp: number, mp: number) => request<StudentCourseBreakdown>('GET', 'intervention-course', { id, cp, mp }),
+  note: (id: number, body: string) => request<Intervention>('POST', 'intervention-note', {}, { id, body }),
+  addAccommodation: (id: number, body: string) => request<Intervention>('POST', 'intervention-accommodation', {}, { id, body }),
+  removeAccommodation: (id: number, accommodationId: number) =>
+    request<Intervention>('POST', 'intervention-accommodation', {}, { id, accommodationId, remove: true }),
+  update: (body: { id: number; addStaffId?: number; removeStaffId?: number; caseManagerId?: number; startDate?: string; status?: 'open' | 'closed' }) =>
+    request<Intervention>('POST', 'intervention-update', {}, body),
 };

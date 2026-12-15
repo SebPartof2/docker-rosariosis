@@ -1,4 +1,4 @@
-import { startUnreadPolling, useUnread } from './unread';
+import { startUnreadPolling, useIvUnread, useUnread } from './unread';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, classicUrl, setAppMode, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
 import { honorific, mdy, schoolYear } from './format';
@@ -17,6 +17,7 @@ import { PlanEditorPage, PlanLoadPage, PlansPage } from './pages/Planning';
 import { DepartmentsPage } from './pages/Departments';
 import { MessagesPage } from './pages/Messages';
 import { QuickSwapPage } from './pages/QuickSwap';
+import { InterventionPage, InterventionsPage } from './pages/Interventions';
 import { TeacherRulesPage } from './pages/TeacherRules';
 import { GradPlanEditorPage, GraduationPage } from './pages/Graduation';
 import { Avatar } from './components/StudentCard';
@@ -518,6 +519,7 @@ const ADMIN_NAV = [
   { page: '', title: 'Master Schedule' },
   { page: 'students', title: 'Students' },
   { page: 'quick-swap', title: 'Quick Swap' },
+  { page: 'interventions', title: 'Interventions' },
   { page: 'on-track', title: 'On Track' },
   { page: 'planning', title: 'Section Planning' },
   { page: 'departments', title: 'Departments' },
@@ -534,6 +536,7 @@ const NAV = [
   { page: 'gradebook', title: 'Grade Book' },
   { page: 'final-grades', title: 'Final Grades' },
   { page: 'roster', title: 'Roster' },
+  { page: 'interventions', title: 'Interventions' },
 ] as const;
 
 type SectionPage = 'attendance' | 'gradebook' | 'final-grades' | 'roster';
@@ -543,6 +546,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const page = route.path[0] ?? '';
   const session = useSession();
   const unread = useUnread();
+  const ivUnread = useIvUnread();
   const items = [...(session.user.profile === 'admin' ? ADMIN_NAV : NAV), MESSAGES_NAV, ...(session.mcp ? [CONNECTORS_NAV] : [])];
 
   return (
@@ -560,6 +564,11 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             {n.page === 'messages' && unread > 0 && (
               <span className="nav-badge" aria-label={`${unread} unread`}>
                 {unread > 99 ? '99+' : unread}
+              </span>
+            )}
+            {n.page === 'interventions' && ivUnread > 0 && (
+              <span className="nav-badge" aria-label={`${ivUnread} unread`}>
+                {ivUnread > 99 ? '99+' : ivUnread}
               </span>
             )}
           </a>
@@ -628,10 +637,16 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const [page, id] = route.path;
   const cp = Number(id);
-  if (cp && page !== 'students' && page !== 'planning' && page !== 'graduation' && page !== 'messages') lastSection = cp;
+  if (cp && page !== 'students' && page !== 'planning' && page !== 'graduation' && page !== 'messages' && page !== 'interventions') lastSection = cp;
 
   let content: ReactNode;
   if (page === 'connectors' && session.mcp) content = <ConnectorsPage />;
+  else if (page === 'interventions')
+    content = cp ? (
+      <InterventionPage key={cp} id={cp} mp={Number(route.query.get('mp')) || undefined} cp={Number(route.query.get('cp')) || undefined} />
+    ) : (
+      <InterventionsPage status={(['closed', 'all'] as const).find((s) => s === route.query.get('status')) ?? 'open'} q={route.query.get('q') ?? ''} />
+    );
   else if (page === 'messages')
     content = (
       <MessagesPage

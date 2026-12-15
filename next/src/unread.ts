@@ -1,4 +1,5 @@
-// Unread internal messages: one count for the header, the menu and the Messages page.
+// Unread internal messages (header, menu, Messages page) and unread intervention
+// log notes (menu): one poll for both.
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 
@@ -21,11 +22,34 @@ export function useUnread(): number {
   );
 }
 
+let ivUnread = 0;
+const ivListeners = new Set<() => void>();
+
+export function setIvUnread(n: number) {
+  if (n === ivUnread) return;
+  ivUnread = n;
+  ivListeners.forEach((l) => l());
+}
+
+/** Unread log notes in the user's interventions. */
+export function useIvUnread(): number {
+  return useSyncExternalStore(
+    (l) => {
+      ivListeners.add(l);
+      return () => ivListeners.delete(l);
+    },
+    () => ivUnread,
+  );
+}
+
 /** Ask the server now. */
 export function refreshUnread() {
   api
     .messageUnread()
-    .then((r) => setUnread(r.unread))
+    .then((r) => {
+      setUnread(r.unread);
+      setIvUnread(r.interventions ?? 0);
+    })
     .catch(() => undefined);
 }
 

@@ -22,7 +22,8 @@ class TeacherMcpToolError extends Exception
 /**
  * Tool definitions
  *
- * write: null (read), 'attendance', 'grades', 'requests' or 'messages' (connector permission needed).
+ * write: null (read), 'attendance', 'grades', 'requests' or 'messages' (connector permission needed),
+ * or 'interventions' (any connector: the intervention's team is the check).
  * messages: true for the message tools (connector CAN_MESSAGES, reading too).
  * teacher: false when the tool needs no teacher.
  * owner: runs as the connector's owner (course requests, Requests.fnc.php).
@@ -346,7 +347,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools();
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools() + TeacherMcpInterventionTools();
 }
 
 /**
@@ -384,7 +385,9 @@ function TeacherMcpConnectorTools( $connector )
 			|| $tool['write'] === 'requests'
 			|| ( $tool['write'] === 'grades' && $connector['CAN_GRADES'] === 'Y' )
 			|| ( $tool['write'] === 'attendance' && $connector['CAN_ATTENDANCE'] === 'Y' )
-			|| $tool['write'] === 'messages';
+			|| $tool['write'] === 'messages'
+			// Interventions: the student's team is the check.
+			|| $tool['write'] === 'interventions';
 	} );
 }
 
