@@ -256,6 +256,15 @@ setting **to an empty value** (Not Graded, no attendance, unchecked) -- an untic
 setting simply keeps its default. A course can belong to several sets; they are
 applied in sort order, and the last one wins on a setting overridden twice.
 
+**Rollover.** Override sets belong to one school year. When _School > Rollover_
+rolls the Courses, the sets of the current school are copied to the next school
+year with their courses, and their calendar, grading scale and attendance categories
+are switched to the rolled ones. The Section Defaults get the same switch (the
+rollover copies them as they are). A set whose title already exists next year is
+not duplicated: it keeps its settings and gets the rolled courses added, so rolling
+the Courses again is safe. A calendar, grading scale or attendance category that
+was not rolled keeps its old ID: Import Sections then asks to choose it again.
+
 ### 3. Import Sections
 
 One section per line, with these columns:
@@ -290,8 +299,8 @@ several), when the period, marking period or teacher is not found or is ambiguou
 when the same line appears twice in the file, when the course already has a section
 with the same period, marking period and teacher, or when its settings have no
 Meeting Days or name a calendar, grading scale or attendance category that is not in
-this school year (typically right after a rollover: save the Section Defaults and
-override sets again).
+this school year (for example a calendar that was not rolled: save the Section
+Defaults and override sets again).
 
 Marking periods offered are Full Year and its children, like _Scheduling > Courses_.
 
