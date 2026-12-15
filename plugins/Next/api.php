@@ -65,6 +65,14 @@
  * GET  api.php?action=grad-audit&id=ID[&plan=ID]
  * GET  api.php?action=grad-report[&grade=ID]    8th or 12th grade class: who graduates, GPA, class rank
  *
+ * Teachers and admins, internal messages (Messaging.fnc.php):
+ * GET  api.php?action=messages[&box=inbox|archived|all][&q=TEXT][&unread=1]
+ * GET  api.php?action=message-thread&id=ID      Marks it read
+ * POST api.php?action=message-send      { threadId, body } reply, or { subject, staffIds, departmentIds, body } new
+ * POST api.php?action=message-archive   { threadId, archived }
+ * GET  api.php?action=message-recipients   Staff and departments to write to
+ * GET  api.php?action=message-unread       { unread }
+ *
  * Admins, staff departments (shown in Section Planning and the Master Schedule):
  * GET  api.php?action=departments
  * POST api.php?action=department-save   { id?, parentId?, title }   Create or rename
@@ -162,6 +170,9 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report',
 	'departments', 'department-save', 'department-delete', 'department-member' ];
 
+// Actions for teachers and administrators alike.
+$both_actions = [ 'messages', 'message-thread', 'message-send', 'message-archive', 'message-recipients', 'message-unread' ];
+
 if ( $action !== 'session'
 	&& $action !== 'first-login' )
 {
@@ -174,7 +185,9 @@ if ( $action !== 'session'
 
 	// Teachers and administrators.
 	if ( $action !== 'context'
-		&& User( 'PROFILE' ) !== $wanted )
+		&& User( 'PROFILE' ) !== $wanted
+		&& ! ( in_array( $action, $both_actions, true )
+			&& in_array( User( 'PROFILE' ), [ 'admin', 'teacher' ], true ) ) )
 	{
 		NextApiSend( 403, [ 'error' => $wanted === 'admin' ? 'admins_only' : 'teachers_only' ] );
 	}
@@ -436,6 +449,31 @@ switch ( $method . ' ' . $action )
 			case 'POST teacher-rules': NextApiSend( 200, NextTeacherRulesSave( NextApiJsonBody() ) );
 			case 'GET section-options': NextApiSend( 200, NextSectionOptions() );
 			case 'POST section-create': NextApiSend( 200, NextSectionCreate( NextApiJsonBody() ) );
+		}
+
+	case 'GET messages':
+	case 'GET message-thread':
+	case 'POST message-send':
+	case 'POST message-archive':
+	case 'GET message-recipients':
+	case 'GET message-unread':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/Messaging.fnc.php';
+
+		switch ( $method . ' ' . $action )
+		{
+			case 'GET messages':
+				NextApiSend( 200, NextMsgThreads(
+					isset( $_GET['box'] ) && in_array( $_GET['box'], [ 'inbox', 'archived', 'all' ], true ) ? $_GET['box'] : 'inbox',
+					isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? $_GET['q'] : '',
+					! empty( $_GET['unread'] )
+				) );
+			case 'GET message-thread': NextApiSend( 200, NextMsgThread( NextApiIntParam( 'id' ) ) );
+			case 'POST message-send': NextApiSend( 200, NextMsgSend( NextApiJsonBody() ) );
+			case 'POST message-archive': NextApiSend( 200, NextMsgArchive( NextApiJsonBody() ) );
+			case 'GET message-recipients': NextApiSend( 200, NextMsgRecipients() );
+			case 'GET message-unread': NextApiSend( 200, [ 'unread' => NextMsgUnreadCount() ] );
 		}
 
 	case 'GET departments':

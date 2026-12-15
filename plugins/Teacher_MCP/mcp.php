@@ -12,7 +12,7 @@
  * @package Teacher MCP plugin
  */
 
-define( 'TEACHER_MCP_VERSION', '1.4' );
+define( 'TEACHER_MCP_VERSION', '1.5' );
 
 ini_set( 'display_errors', '0' );
 
@@ -23,6 +23,7 @@ require_once __DIR__ . '/includes/Requests.fnc.php';
 require_once __DIR__ . '/includes/Students.fnc.php';
 require_once __DIR__ . '/includes/OfficeAttendance.fnc.php';
 require_once __DIR__ . '/includes/Departments.fnc.php';
+require_once __DIR__ . '/includes/Messages.fnc.php';
 
 /**
  * Send a JSON response and exit
@@ -206,7 +207,7 @@ if ( json_last_error() !== JSON_ERROR_NONE )
 $teacher_mcp_id = is_array( $message ) && isset( $message['id'] ) ? $message['id'] : null;
 
 // Next portal functions the tools use.
-foreach ( [ 'Api', 'TeachingCenter', 'Section', 'Attendance', 'Gradebook', 'Assignments', 'AssignmentTypes', 'FinalGrades', 'Student', 'AdminStudents', 'Graduation', 'Departments' ] as $file )
+foreach ( [ 'Api', 'TeachingCenter', 'Section', 'Attendance', 'Gradebook', 'Assignments', 'AssignmentTypes', 'FinalGrades', 'Student', 'AdminStudents', 'Graduation', 'Departments', 'Messaging' ] as $file )
 {
 	require_once __DIR__ . '/../Next/includes/' . $file . '.fnc.php';
 }

@@ -22,7 +22,8 @@ class TeacherMcpToolError extends Exception
 /**
  * Tool definitions
  *
- * write: null (read), 'attendance', 'grades' or 'requests' (connector permission needed).
+ * write: null (read), 'attendance', 'grades', 'requests' or 'messages' (connector permission needed).
+ * messages: true for the message tools (connector CAN_MESSAGES, reading too).
  * teacher: false when the tool needs no teacher.
  * owner: runs as the connector's owner (course requests, Requests.fnc.php).
  *
@@ -345,7 +346,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools();
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools();
 }
 
 /**
@@ -365,6 +366,13 @@ function TeacherMcpConnectorTools( $connector )
 			return isset( TeacherMcpConnectorOwnerPermissions( $connector )[ $tool['owner'] ] );
 		}
 
+		// Messages: private, read or sent only with the connector's permission.
+		if ( ! empty( $tool['messages'] )
+			&& ( ! isset( $connector['CAN_MESSAGES'] ) || $connector['CAN_MESSAGES'] !== 'Y' ) )
+		{
+			return false;
+		}
+
 		if ( empty( $connector['TEACHER_IDS'] )
 			&& ( ! isset( $tool['teacher'] ) || $tool['teacher'] !== false ) )
 		{
@@ -375,7 +383,8 @@ function TeacherMcpConnectorTools( $connector )
 		return empty( $tool['write'] )
 			|| $tool['write'] === 'requests'
 			|| ( $tool['write'] === 'grades' && $connector['CAN_GRADES'] === 'Y' )
-			|| ( $tool['write'] === 'attendance' && $connector['CAN_ATTENDANCE'] === 'Y' );
+			|| ( $tool['write'] === 'attendance' && $connector['CAN_ATTENDANCE'] === 'Y' )
+			|| $tool['write'] === 'messages';
 	} );
 }
 
@@ -524,6 +533,7 @@ function TeacherMcpToolListTeachers( $args, $connector )
 		'can_edit_course_requests' => $connector['CAN_REQUESTS'] === 'Y',
 		'can_view_student_profiles_and_grades' => $connector['CAN_STUDENTS'] === 'Y',
 		'can_add_office_absences' => $connector['CAN_OFFICE_ATTENDANCE'] === 'Y',
+		'can_use_messages' => isset( $connector['CAN_MESSAGES'] ) && $connector['CAN_MESSAGES'] === 'Y',
 		'school_year' => (int) Config( 'SYEAR' ) . '-' . ( (int) Config( 'SYEAR' ) + 1 ),
 		'today' => DBDate(),
 	];

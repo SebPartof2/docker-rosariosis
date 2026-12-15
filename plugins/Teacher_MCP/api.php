@@ -7,7 +7,7 @@
  * Each user sees and manages their own connectors only.
  *
  * GET  api.php?action=connectors
- * POST api.php?action=connector            { id?, title, teacherIds, canGrades, canAttendance, canRequests, canStudents, canOfficeAttendance }
+ * POST api.php?action=connector            { id?, title, teacherIds, canGrades, canAttendance, canMessages, canRequests, canStudents, canOfficeAttendance }
  *   canRequests, canStudents, canOfficeAttendance (administrators only): course request
  *   tools, student profile and grade tools, office absence tools, run as the owner;
  *   teacherIds may then be empty.
@@ -178,6 +178,7 @@ function TeacherMcpConnectorsPayload()
 			'canRequests' => $connector['CAN_REQUESTS'] === 'Y',
 			'canStudents' => $connector['CAN_STUDENTS'] === 'Y',
 			'canOfficeAttendance' => $connector['CAN_OFFICE_ATTENDANCE'] === 'Y',
+			'canMessages' => $connector['CAN_MESSAGES'] === 'Y',
 			'createdAt' => $connector['CREATED_AT'],
 			'lastUsedAt' => $connector['LAST_USED_AT'],
 			'connected' => (bool) DBGetOne( "SELECT 1
@@ -269,6 +270,7 @@ switch ( $_SERVER['REQUEST_METHOD'] . ' ' . $action )
 			'TEACHER_IDS' => ',' . implode( ',', $teacher_ids ) . ',',
 			'CAN_GRADES' => ! empty( $body['canGrades'] ) ? 'Y' : '',
 			'CAN_ATTENDANCE' => ! empty( $body['canAttendance'] ) ? 'Y' : '',
+			'CAN_MESSAGES' => ! empty( $body['canMessages'] ) ? 'Y' : '',
 		];
 
 		// Administrators' permissions (course requests, student profiles and grades).

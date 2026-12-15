@@ -1,3 +1,4 @@
+import { startUnreadPolling, useUnread } from './unread';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, classicUrl, setAppMode, setCsrfToken, signIn, signOut, type FirstLoginStep, type Session } from './api';
 import { honorific, mdy, schoolYear } from './format';
@@ -14,6 +15,7 @@ import { StudentProfilePage, StudentSearchPage } from './pages/Students';
 import { OnTrackPage } from './pages/OnTrack';
 import { PlanEditorPage, PlanLoadPage, PlansPage } from './pages/Planning';
 import { DepartmentsPage } from './pages/Departments';
+import { MessagesPage } from './pages/Messages';
 import { TeacherRulesPage } from './pages/TeacherRules';
 import { GradPlanEditorPage, GraduationPage } from './pages/Graduation';
 import { Avatar } from './components/StudentCard';
@@ -310,6 +312,17 @@ function FirstLogin({ session, step, onDone, onSignedOut }: { session: Session; 
   );
 }
 
+/** Header envelope: unread messages. */
+function MailButton() {
+  const unread = useUnread();
+  return (
+    <a className="hdr-btn r hdr-mail" href={href('/messages')} aria-label={unread ? `Messages: ${unread} unread` : 'Messages'} title="Messages">
+      <Icon name="mail" size={24} />
+      {unread > 0 && <span className="hdr-badge">{unread > 99 ? '99+' : unread}</span>}
+    </a>
+  );
+}
+
 function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: () => void; onSignedOut?: () => void }) {
   const [acctOpen, setAcctOpen] = useState(false);
   const route = useRoute();
@@ -352,6 +365,7 @@ function Header({ session, onMenu, onSignedOut }: { session?: Session; onMenu?: 
             <YearPicker session={session} />
             {session.markingPeriod && <>&nbsp;·&nbsp;{session.markingPeriod.shortName || session.markingPeriod.title}</>}
           </div>
+          <MailButton />
           <div className="acct">
             <button className="hdr-btn r acct-btn" aria-label={`Account: ${session.user.name}`} aria-expanded={acctOpen} onClick={() => setAcctOpen((o) => !o)}>
               <Avatar name={`${session.user.firstName} ${session.user.lastName}`} photo={session.user.photo} size={34} />
@@ -510,6 +524,8 @@ const ADMIN_NAV = [
 
 const CONNECTORS_NAV = { page: 'connectors', title: 'Claude Connectors' } as const;
 
+const MESSAGES_NAV = { page: 'messages', title: 'Messages' } as const;
+
 const NAV = [
   { page: '', title: 'Teaching Center' },
   { page: 'attendance', title: 'Attendance' },
@@ -524,7 +540,8 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const route = useRoute();
   const page = route.path[0] ?? '';
   const session = useSession();
-  const items = [...(session.user.profile === 'admin' ? ADMIN_NAV : NAV), ...(session.mcp ? [CONNECTORS_NAV] : [])];
+  const unread = useUnread();
+  const items = [...(session.user.profile === 'admin' ? ADMIN_NAV : NAV), MESSAGES_NAV, ...(session.mcp ? [CONNECTORS_NAV] : [])];
 
   return (
     <>
@@ -538,6 +555,11 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             href={href(n.page ? `/${n.page}` : '/')}
           >
             {n.title}
+            {n.page === 'messages' && unread > 0 && (
+              <span className="nav-badge" aria-label={`${unread} unread`}>
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </a>
         ))}
       </nav>
@@ -593,6 +615,9 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const wide = () => window.matchMedia('(min-width: 901px)').matches;
   const [menuOpen, setMenuOpen] = useState(wide);
 
+  // Unread messages for the header and the menu.
+  useEffect(() => startUnreadPolling(), []);
+
   useEffect(() => {
     // New page: start at the top. On phones and tablets the menu is an overlay: close it.
     window.scrollTo(0, 0);
@@ -601,10 +626,18 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const [page, id] = route.path;
   const cp = Number(id);
-  if (cp && page !== 'students' && page !== 'planning' && page !== 'graduation') lastSection = cp;
+  if (cp && page !== 'students' && page !== 'planning' && page !== 'graduation' && page !== 'messages') lastSection = cp;
 
   let content: ReactNode;
   if (page === 'connectors' && session.mcp) content = <ConnectorsPage />;
+  else if (page === 'messages')
+    content = (
+      <MessagesPage
+        thread={id === 'new' ? 'new' : cp || undefined}
+        box={route.query.get('box') === 'archived' ? 'archived' : 'inbox'}
+        q={route.query.get('q') ?? ''}
+      />
+    );
   else if (session.user.profile === 'admin' && page === 'students')
     content = cp ? (
       <StudentProfilePage

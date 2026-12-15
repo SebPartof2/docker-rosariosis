@@ -186,10 +186,11 @@ function TeacherMcpInstall()
 		return;
 	}
 
-	// Added in 1.1 and 1.2: administrators' permissions (course requests, student profiles and grades, office absences).
-	foreach ( TeacherMcpOwnerPermissions() as $permission )
+	// Added in 1.1 and 1.2: administrators' permissions (course requests, student profiles and grades, office absences);
+	// in 1.5: messages.
+	foreach ( array_merge( array_column( TeacherMcpOwnerPermissions(), 'column' ), [ 'CAN_MESSAGES' ] ) as $column )
 	{
-		$column = strtolower( $permission['column'] );
+		$column = strtolower( $column );
 
 		if ( ! DBGetOne( "SELECT 1 FROM information_schema.columns
 			WHERE table_name='teacher_mcp_connectors' AND column_name='" . $column . "'" ) )
@@ -299,7 +300,7 @@ function TeacherMcpConnector( $column, $value )
 	}
 
 	$row = DBGet( "SELECT ID,SYEAR,OWNER_STAFF_ID,TITLE,CLIENT_ID,CLIENT_SECRET_HASH,TEACHER_IDS,
-		CAN_GRADES,CAN_ATTENDANCE,CAN_REQUESTS,CAN_STUDENTS,CAN_OFFICE_ATTENDANCE,CREATED_AT,LAST_USED_AT
+		CAN_GRADES,CAN_ATTENDANCE,CAN_REQUESTS,CAN_STUDENTS,CAN_OFFICE_ATTENDANCE,CAN_MESSAGES,CREATED_AT,LAST_USED_AT
 		FROM teacher_mcp_connectors
 		WHERE " . ( $column === 'ID' ? "ID='" . (int) $value . "'" : "CLIENT_ID='" . $value . "'" ) );
 

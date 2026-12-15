@@ -444,6 +444,40 @@ export interface Department {
   members: { staffId: number; lead: boolean }[];
 }
 
+/** A conversation in the inbox. */
+export interface MsgThreadSummary {
+  id: number;
+  subject: string;
+  lastMessageAt: string;
+  archived: boolean;
+  unread: number;
+  /** Everyone but the user. */
+  participants: MsgPerson[];
+  last: { staffId: number; name: string; mine: boolean; body: string } | null;
+}
+
+export interface MsgPerson {
+  staffId: number;
+  name: string;
+  profile: string | null;
+}
+
+export interface MsgThread {
+  id: number;
+  subject: string;
+  archived: boolean;
+  participants: MsgPerson[];
+  /** First message the user had not read, before opening it. */
+  firstUnreadId: number | null;
+  messages: { id: number; staffId: number; name: string; mine: boolean; body: string; createdAt: string }[];
+  unread: number;
+}
+
+export interface MsgRecipients {
+  staff: { staffId: number; name: string; profile: string; departments: string[] }[];
+  departments: { id: number; title: string; parentTitle: string | null; members: number }[];
+}
+
 export interface DepartmentsPage {
   /** Departments by title, each followed by its sub-departments. */
   departments: Department[];
@@ -928,6 +962,15 @@ export const api = {
   teacherRules: () => request<TeacherRulesPage>('GET', 'teacher-rules'),
   saveTeacherRule: (staffId: number, rule: Partial<TeacherRule> & { remove?: boolean }) =>
     request<{ rules: TeacherRules }>('POST', 'teacher-rules', {}, { staffId, ...rule }),
+  messages: (box: 'inbox' | 'archived' | 'all', q: string) =>
+    request<{ threads: MsgThreadSummary[]; unread: number }>('GET', 'messages', { box, ...(q ? { q } : {}) }),
+  messageThread: (id: number) => request<MsgThread>('GET', 'message-thread', { id }),
+  messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; body: string }) =>
+    request<MsgThread>('POST', 'message-send', {}, body),
+  messageArchive: (threadId: number, archived: boolean) =>
+    request<{ threadId: number; archived: boolean; unread: number }>('POST', 'message-archive', {}, { threadId, archived }),
+  messageRecipients: () => request<MsgRecipients>('GET', 'message-recipients'),
+  messageUnread: () => request<{ unread: number }>('GET', 'message-unread'),
   departments: () => request<DepartmentsPage>('GET', 'departments'),
   departmentSave: (body: { id?: number; parentId?: number | null; title: string }) => request<DepartmentsPage>('POST', 'department-save', {}, body),
   departmentDelete: (id: number) => request<DepartmentsPage>('POST', 'department-delete', {}, { id }),
@@ -1003,6 +1046,7 @@ export interface Connector {
   teachers: { id: number; name: string }[];
   canGrades: boolean;
   canAttendance: boolean;
+  canMessages: boolean;
   /** Course request tools (administrators' connectors), run as the owner. */
   canRequests: boolean;
   /** Student profile and grade tools (administrators' connectors), run as the owner. */
@@ -1032,6 +1076,7 @@ export interface ConnectorInput {
   teacherIds: number[];
   canGrades: boolean;
   canAttendance: boolean;
+  canMessages: boolean;
   canRequests: boolean;
   canStudents: boolean;
   canOfficeAttendance: boolean;

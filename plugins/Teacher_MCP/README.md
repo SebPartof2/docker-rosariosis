@@ -10,9 +10,10 @@ You make connectors in Next, on the **Claude Connectors** page (`/next/#/connect
 - A teacher makes connectors that act for themselves.
 - An administrator makes connectors that act for one or more teachers. Each tool
   call names the teacher (`teacher_id`).
-- Each connector has a name, its teachers and two permissions: *Take attendance*,
-  and *Enter grades* (grades, assignments, categories, final grades). Viewing is
-  always allowed.
+- Each connector has a name, its teachers and three permissions: *Take attendance*,
+  *Enter grades* (grades, assignments, categories, final grades) and *Read and
+  send internal messages* (Next > Messages, as the teacher; reading needs it too,
+  since messages are private). Viewing the rest is always allowed.
 - An administrator can also allow permissions of their own: *View student
   profiles and grades* (any student of the school), *Add office absences*
   (Attendance > Add Absences) and *View and edit course requests* (Scheduling >
@@ -86,6 +87,12 @@ connector has more than one teacher, and optional when it has one.
 | `find_attendance_students` | Students enrolled today by name or ID, grade level | Office absences |
 | `get_student_attendance` | A student's daily state and period codes (office or teacher entry, reason), up to 62 days | Office absences |
 | `add_office_absences` | An office code for up to 1,000 students and 31 school days, all or some periods | Office absences |
+| `list_messages` | The teacher's conversations: subject, people, last message, unread counts; inbox, archived or all; search | Messages |
+| `read_message_thread` | One conversation's messages; left unread unless `mark_read` | Messages |
+| `list_message_recipients` | Staff (with departments) and departments the teacher can write to | Messages |
+| `send_message` | New conversation to staff and/or departments | Messages |
+| `reply_message` | Reply in a conversation | Messages |
+| `archive_message_thread` | Archive or unarchive a conversation, for the teacher only | Messages |
 | `list_departments` | Staff departments and sub-departments with members and leads this school year (Next > Departments); one person's with `staff_id`. Read only; the owner must be an administrator allowed in Users > User Info or Scheduling > Courses | |
 
 Course request tools take no `teacher_id`. They follow the classic program's
@@ -153,6 +160,8 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - `includes/Requests.fnc.php`: course request tools.
 - `includes/Students.fnc.php`: student profile and grade tools.
 - `includes/OfficeAttendance.fnc.php`: office absence tools.
+- `includes/Departments.fnc.php`: department tool.
+- `includes/Messages.fnc.php`: internal message tools.
 - `install.sql`: tables (PostgreSQL).
 
 The older `MCP_Server` plugin is a separate read-only server that uses bearer

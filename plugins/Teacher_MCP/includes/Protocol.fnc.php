@@ -163,6 +163,13 @@ function TeacherMcpInitialize( $params, $connector )
 
 	$requests .= ' Staff departments and their leads: list_departments (read only, no teacher_id).';
 
+	if ( isset( $connector['CAN_MESSAGES'] ) && $connector['CAN_MESSAGES'] === 'Y' && $teachers )
+	{
+		$requests .= ' Internal staff messages (Next > Messages), as the teacher (teacher_id): list_messages, read_message_thread, ' .
+			'list_message_recipients, send_message, reply_message and archive_message_thread. Messages are private: ' .
+			'share them only with the teacher. Confirm recipients and text with the user before sending, and report what you sent.';
+	}
+
 	return [
 		'protocolVersion' => $version,
 		'capabilities' => [ 'tools' => [ 'listChanged' => false ] ],
@@ -330,6 +337,14 @@ function TeacherMcpNextErrorText( NextApiError $e, $owner = false )
 		'no_grade_for_percent' => 'No grade of the scale matches this percent.',
 		'config_admin_override' => 'Administrators set the grade book configuration: the teacher cannot change it.',
 		'bad_date' => 'Bad date: use YYYY-MM-DD.',
+		'thread_not_found' => 'Conversation not found among this teacher\'s messages (see list_messages).',
+		'body_required' => 'The message text is empty.',
+		'body_too_long' => 'The message is longer than 10,000 characters.',
+		'subject_required' => 'A new conversation needs a subject.',
+		'no_recipients' => 'No one to send to: give staff_ids or department_ids with members (see list_message_recipients). The teacher cannot write only to themselves.',
+		'bad_recipient' => 'Unknown staff_id: not a teacher or administrator of the school this school year (see list_message_recipients).',
+		'bad_department' => 'Unknown department_id (see list_message_recipients).',
+		'too_many_recipients' => 'More than 500 recipients.',
 	];
 
 	$code = (string) issetVal( $e->body['error'], 'error' );
@@ -363,14 +378,15 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	{
 		$all = TeacherMcpTools();
 
-		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests' ];
+		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests', 'messages' => 'read or send messages' ];
 
 		return isset( $all[ $name ] ) ?
 			TeacherMcpRpcResult( $id, [
 				'content' => [ [ 'type' => 'text', 'text' => 'This connection is not allowed to ' .
 					( ! empty( $all[ $name ]['owner'] ) ? TeacherMcpOwnerPermissions()[ $all[ $name ]['owner'] ]['what'] :
+						( ! empty( $all[ $name ]['messages'] ) && ( ! isset( $connector['CAN_MESSAGES'] ) || $connector['CAN_MESSAGES'] !== 'Y' ) ? $what['messages'] :
 						( empty( $connector['TEACHER_IDS'] ) ? 'act as a teacher (it has none)' :
-							$what[ $all[ $name ]['write'] ] ) ) .
+							$what[ $all[ $name ]['write'] ] ) ) ) .
 					'. The connector\'s owner can allow it on the Claude connectors page in Next.' ] ],
 				'isError' => true,
 			] ) :

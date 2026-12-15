@@ -29,7 +29,7 @@ function ownerParts(c: Connector): string[] {
 
 function canText(c: Connector): string {
   const parts = c.teachers.length
-    ? ['View', c.canAttendance && 'take attendance', c.canGrades && 'enter grades']
+    ? ['View', c.canAttendance && 'take attendance', c.canGrades && 'enter grades', c.canMessages && 'read and send messages']
     : [];
   parts.push(
     c.canStudents && 'view student profiles and grades',
@@ -228,6 +228,7 @@ function ConnectorDialog({
   const [title, setTitle] = useState(connector?.title ?? 'Claude');
   const [teacherIds, setTeacherIds] = useState<number[]>(connector?.teachers.map((t) => t.id) ?? []);
   const [canAttendance, setCanAttendance] = useState(connector?.canAttendance ?? false);
+  const [canMessages, setCanMessages] = useState(connector?.canMessages ?? false);
   const [canGrades, setCanGrades] = useState(connector?.canGrades ?? false);
   const [canRequests, setCanRequests] = useState(connector?.canRequests ?? false);
   const [canStudents, setCanStudents] = useState(connector?.canStudents ?? false);
@@ -259,6 +260,7 @@ function ConnectorDialog({
         teacherIds,
         canGrades,
         canAttendance,
+        canMessages,
         canRequests,
         canStudents,
         canOfficeAttendance,
@@ -323,6 +325,10 @@ function ConnectorDialog({
           <label className="check">
             <input type="checkbox" checked={canGrades} onChange={(e) => setCanGrades(e.target.checked)} />
             Enter grades, add and edit assignments and categories, post final grades
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={canMessages} onChange={(e) => setCanMessages(e.target.checked)} />
+            Read and send {data.chooseTeachers ? "the teachers'" : 'your'} internal messages (Messages)
           </label>
           {data.chooseTeachers && (
             <>

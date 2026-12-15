@@ -84,6 +84,15 @@ where it has them:
   Tables `next_departments` and `next_department_staff` (`departments.sql`) are
   created on first use. Teacher lists of Section Planning and the Master
   Schedule carry each teacher's `departments`, shown next to their name.
+- Messages (teachers and admins): internal staff conversations with a subject,
+  sent to people or departments (their members this year, sub-departments
+  included). Each participant has their own read state and archive; a new
+  message brings a conversation back to the inbox. A user's earlier staff IDs
+  (`ROLLOVER_ID` chain) count as theirs, so conversations carry over to the next
+  year. Plain text, up to 10,000 characters. Tables `next_msg_threads`,
+  `next_msg_participants` and `next_msg_messages` (`messaging.sql`) are created
+  on first use. The app polls `message-unread` every minute for the header and
+  menu badges. Teacher MCP tools use the same functions (`includes/Messaging.fnc.php`).
 - Mode and theme: `NEXT_MODE` (`school` or `sports`, `includes/Sports.fnc.php`)
   is answered as `mode` by `action=session`. `theme.php` sets the color theme
   (`NEXT_THEME`, blue by default in sports mode) before the app loads.
