@@ -13,3 +13,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Installable app (public/sw.js). Not in `npm run dev`, where it would cache Vite's files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/next/sw.js', { scope: '/next/' }).catch(() => {});
+  });
+}

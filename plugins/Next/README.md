@@ -133,6 +133,10 @@ where it has them:
   `next_intervention_notes`, `next_intervention_accommodations` and
   `next_intervention_reads` (`interventions.sql`) are created on first use.
   Teacher MCP tools use the same functions.
+- Installable app (PWA): `manifest.php` is the web app manifest (scope `/next/`,
+  colors and icons of the theme; icons in `next/public/icons/`). The service
+  worker `next/public/sw.js` caches only Next's page and `/next/assets/`, never
+  the API. Installing needs HTTPS (or localhost).
 - Mode and theme: `NEXT_MODE` (`school` or `sports`, `includes/Sports.fnc.php`)
   is answered as `mode` by `action=session`. `theme.php` sets the color theme
   (`NEXT_THEME`, blue by default in sports mode) before the app loads.
