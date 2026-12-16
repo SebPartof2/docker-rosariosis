@@ -69,6 +69,13 @@ where it has them:
   course is deleted and one for the new course added (none touched when both are
   the same course). Grades stay. The Schedule hooks (`drop_student`,
   `schedule_student`, used by the Moodle plugin) are not called.
+- Section Board (admin, `includes/Board.fnc.php`): the sections that meet one
+  period (the Ohana period by default: short name `O` or titled Ohana), grouped by
+  course, with their students on a date. Open a course, or several together to
+  move students between courses; drag students between sections (or select them,
+  then Move to). Moves stay pending until reviewed and applied: each is a Quick
+  Swap on the board's date (`_nextQuickSwapPlan()`), all checked first and saved
+  in one query, all or nothing. Same permissions as Quick Swap.
 - On Track (admin, read-only): a grade level's students (8th and 12th offered
   first) for a quarter, needs Students > Student Info and Grades > Student Grades.
   Each class's grade is the posted quarter grade, else the teacher's grade book

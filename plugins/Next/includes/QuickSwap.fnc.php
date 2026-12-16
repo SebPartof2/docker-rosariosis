@@ -433,6 +433,23 @@ function NextQuickSwap( $body )
 {
 	_nextQuickSwapAllowed( true );
 
+	$swap = _nextQuickSwapPlan( $body );
+
+	// One query: PostgreSQL runs it as one transaction, all or nothing.
+	DBQuery( $swap['sql'] );
+
+	return $swap['result'];
+}
+
+/**
+ * Check a swap and build its SQL, without running it (Quick Swap, Section Board)
+ *
+ * @param array $body { studentId, fromCoursePeriodId, toCoursePeriodId, periodId, date }.
+ *
+ * @return array { sql, result: { ok, dropDate, removedOld, requestRemoved, requestAdded } }
+ */
+function _nextQuickSwapPlan( $body )
+{
 	$student_id = (int) issetVal( $body['studentId'] );
 	$from_id = (int) issetVal( $body['fromCoursePeriodId'] );
 	$to_id = (int) issetVal( $body['toCoursePeriodId'] );
@@ -550,14 +567,14 @@ function NextQuickSwap( $body )
 				(int) $row['SUBJECT_ID'] . "','" . $new_course . "');";
 	}
 
-	// One query: PostgreSQL runs it as one transaction, all or nothing.
-	DBQuery( $sql );
-
 	return [
-		'ok' => true,
-		'dropDate' => $drop_date,
-		'removedOld' => $removed_old,
-		'requestRemoved' => $request_removed,
-		'requestAdded' => $request_added,
+		'sql' => $sql,
+		'result' => [
+			'ok' => true,
+			'dropDate' => $drop_date,
+			'removedOld' => $removed_old,
+			'requestRemoved' => $request_removed,
+			'requestAdded' => $request_added,
+		],
 	];
 }

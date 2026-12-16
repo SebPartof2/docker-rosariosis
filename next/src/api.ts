@@ -998,6 +998,9 @@ export const api = {
     request<SwapOptions>('GET', 'quick-swap-options', { student, cp, period, date }),
   quickSwap: (body: { studentId: number; fromCoursePeriodId: number; toCoursePeriodId: number; periodId: number; date: string }) =>
     request<{ ok: true; dropDate: string; removedOld: boolean; requestRemoved: boolean; requestAdded: boolean }>('POST', 'quick-swap', {}, body),
+  board: (period?: number, date?: string) => request<Board>('GET', 'board', { period, date }),
+  boardMove: (body: { periodId: number; date: string; moves: BoardMove[] }) =>
+    request<{ ok: true; moved: number }>('POST', 'board-move', {}, body),
   studentProfile: (id: number) => request<StudentProfile>('GET', 'student-profile', { id }),
   studentGrades: (id: number, mp?: number) => request<StudentGrades>('GET', 'student-grades', { id, mp }),
   studentCourse: (id: number, cp: number, mp: number) => request<StudentCourseBreakdown>('GET', 'student-course', { id, cp, mp }),
@@ -1513,3 +1516,40 @@ export const ivApi = {
   update: (body: { id: number; addStaffId?: number; removeStaffId?: number; caseManagerId?: number; startDate?: string; status?: 'open' | 'closed' }) =>
     request<Intervention>('POST', 'intervention-update', {}, body),
 };
+
+/** Section Board: the sections of one period (Ohana by default) by course, with their students on a date. */
+export interface BoardStudent {
+  studentId: number;
+  firstName: string;
+  lastName: string;
+  grade: string | null;
+}
+export interface BoardSection {
+  coursePeriodId: number;
+  sectionCode: string;
+  teacher: string;
+  room: string | null;
+  term: string;
+  days: string;
+  seats: number | null;
+  students: BoardStudent[];
+}
+export interface BoardCourse {
+  courseId: number;
+  title: string;
+  subject: string;
+  sections: BoardSection[];
+}
+export interface Board {
+  today: string;
+  date: string;
+  canEdit: boolean;
+  periods: { periodId: number; title: string; shortName: string }[];
+  periodId: number;
+  courses: BoardCourse[];
+}
+export interface BoardMove {
+  studentId: number;
+  fromCoursePeriodId: number;
+  toCoursePeriodId: number;
+}

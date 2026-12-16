@@ -183,7 +183,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
 	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report',
 	'departments', 'department-save', 'department-delete', 'department-member',
-	'quick-swap-student', 'quick-swap-options', 'quick-swap' ];
+	'quick-swap-student', 'quick-swap-options', 'quick-swap', 'board', 'board-move' ];
 
 // Actions for teachers and administrators alike.
 $both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread',
@@ -462,6 +462,22 @@ switch ( $method . ' ' . $action )
 			NextApiIntParam( 'period' ),
 			NextApiDateParam( 'date' )
 		) );
+
+	case 'GET board':
+	case 'POST board-move':
+
+		require_once __DIR__ . '/includes/Student.fnc.php';
+		require_once __DIR__ . '/includes/AdminStudents.fnc.php';
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/QuickSwap.fnc.php';
+		require_once __DIR__ . '/includes/Board.fnc.php';
+
+		if ( $method === 'POST' )
+		{
+			NextApiSend( 200, NextBoardMove( NextApiJsonBody() ) );
+		}
+
+		NextApiSend( 200, NextBoard( NextApiIntParam( 'period' ), (string) issetVal( $_GET['date'], '' ) ) );
 
 	case 'GET on-track':
 
