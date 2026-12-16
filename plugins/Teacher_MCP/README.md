@@ -76,6 +76,12 @@ connector has more than one teacher, and optional when it has one.
 | `get_student_requests` | A student's requests with their constraints | Course requests |
 | `save_student_requests` | Add, update (constraints) and remove one student's requests, all or nothing | Course requests |
 | `add_course_requests`, `remove_course_requests` | One course for up to 1,000 students | Course requests |
+
+The course request tools take an optional `school_year` (2027 for 2027-2028): the
+current school year by default, or a later one once it exists (after Rollover), as
+RosarioSIS's school year picker does. The owner's account of that year (same
+username) and its permissions apply; in a later year, `find_students` lists the
+students enrolled and not dropped. Course and term IDs differ between years.
 | `search_students` | Any student of the school by name, username or ID, grade level, inactive too; filter on student fields and return their values | Student profiles |
 | `list_student_fields` | The student fields (custom fields included) the owner may see, by category, with types and options; address and contact fields | Student profiles |
 | `get_student_profile` | Student Info: enrollment, field categories, addresses and contacts with their own fields, schedule | Student profiles |

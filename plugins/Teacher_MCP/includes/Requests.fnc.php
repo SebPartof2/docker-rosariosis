@@ -8,7 +8,9 @@
  * requests" permission (CAN_REQUESTS); its teachers play no part.
  *
  * Same rules as Scheduling > Requests: one request per course per student,
- * in the owner's current school and school year.
+ * in the owner's current school and school year, or a later school year
+ * (school_year, after Rollover: TeacherMcpUseSchoolYear()), as RosarioSIS's
+ * school year picker does.
  *
  * @package Teacher MCP plugin
  */
@@ -24,6 +26,8 @@ function TeacherMcpRequestTools()
 {
 	$student = [ 'type' => 'integer', 'description' => 'Student ID, from find_students.' ];
 
+	$year = [ 'school_year' => [ 'type' => 'integer', 'description' => 'School year to work in, by its first calendar year (2027 for 2027-2028). Omit for the current school year. A later year must exist (after Rollover); pass the same school_year to every request tool, course and term IDs differ between years.' ] ];
+
 	$constraints = [
 		'marking_period_id' => [ 'type' => [ 'integer', 'null' ], 'description' => 'Term the request is for (null: any), from get_request_options.' ],
 		'with_teacher_id' => [ 'type' => [ 'integer', 'null' ], 'description' => 'Schedule with this teacher (null: any).' ],
@@ -38,18 +42,20 @@ function TeacherMcpRequestTools()
 			'description' => 'Courses students can request (course_id, subject, how many requests and sections each has), grade levels, terms, periods and teachers for request constraints. Call before adding requests.',
 			'teacher' => false,
 			'owner' => 'requests',
+			'years' => true,
 			'write' => null,
-			'properties' => [],
+			'properties' => $year,
 			'required' => [],
 			'callback' => 'TeacherMcpToolRequestOptions',
 		],
 		'find_students' => [
 			'title' => 'Find students',
-			'description' => 'Students enrolled in the school this year, by name and/or grade level, with how many course requests each has. Without a name, lists the whole grade level (or school).',
+			'description' => 'Students enrolled in the school this year (today; in a later school_year: not dropped), by name and/or grade level, with how many course requests each has. Without a name, lists the whole grade level (or school).',
 			'teacher' => false,
 			'owner' => 'requests',
+			'years' => true,
 			'write' => null,
-			'properties' => [
+			'properties' => $year + [
 				'name' => [ 'type' => 'string', 'description' => 'Part of the first or last name, or the student ID.' ],
 				'grade_level' => [ 'type' => 'string', 'description' => 'Grade level short name (as in get_request_options), for example "10".' ],
 				'without_requests' => [ 'type' => 'boolean', 'description' => 'Only students with no request yet.' ],
@@ -62,8 +68,9 @@ function TeacherMcpRequestTools()
 			'description' => 'A student\'s course requests (request_id, course, constraints).',
 			'teacher' => false,
 			'owner' => 'requests',
+			'years' => true,
 			'write' => null,
-			'properties' => [ 'student_id' => $student ],
+			'properties' => $year + [ 'student_id' => $student ],
 			'required' => [ 'student_id' ],
 			'callback' => 'TeacherMcpToolStudentRequests',
 		],
@@ -72,9 +79,10 @@ function TeacherMcpRequestTools()
 			'description' => 'Change one student\'s course requests: add courses, change the constraints of requests, remove requests. A course the student already requests is not added twice. Returns the student\'s requests after the change.',
 			'teacher' => false,
 			'owner' => 'requests',
+			'years' => true,
 			'write' => 'requests',
 			'destructive' => true,
-			'properties' => [
+			'properties' => $year + [
 				'student_id' => $student,
 				'add' => [
 					'type' => 'array',
@@ -110,8 +118,9 @@ function TeacherMcpRequestTools()
 			'description' => 'Request one course for many students at once (up to 1000). Students who already request it are skipped.',
 			'teacher' => false,
 			'owner' => 'requests',
+			'years' => true,
 			'write' => 'requests',
-			'properties' => [
+			'properties' => $year + [
 				'course_id' => [ 'type' => 'integer' ],
 				'student_ids' => [ 'type' => 'array', 'items' => [ 'type' => 'integer' ] ],
 			] + $constraints,
@@ -123,9 +132,10 @@ function TeacherMcpRequestTools()
 			'description' => 'Delete the requests for one course of many students at once (up to 1000).',
 			'teacher' => false,
 			'owner' => 'requests',
+			'years' => true,
 			'write' => 'requests',
 			'destructive' => true,
-			'properties' => [
+			'properties' => $year + [
 				'course_id' => [ 'type' => 'integer' ],
 				'student_ids' => [ 'type' => 'array', 'items' => [ 'type' => 'integer' ] ],
 			],
@@ -133,6 +143,79 @@ function TeacherMcpRequestTools()
 			'callback' => 'TeacherMcpToolRemoveCourseRequests',
 		],
 	];
+}
+
+/**
+ * Work in another school year (school_year): the current one or a later one
+ *
+ * As RosarioSIS's school year picker: the session's year changes, and User()
+ * finds the owner's account of that year by username (staff IDs change at
+ * Rollover); that account's permissions apply.
+ *
+ * @param array $args Arguments (school_year).
+ * @param array $tool Tool definition.
+ *
+ * @throws TeacherMcpToolError
+ */
+function TeacherMcpUseSchoolYear( $args, $tool )
+{
+	global $_ROSARIO;
+
+	$year = TeacherMcpArgInt( $args, 'school_year' );
+
+	if ( ! $year || $year === (int) UserSyear() )
+	{
+		return;
+	}
+
+	$name = $year . '-' . ( $year + 1 );
+
+	if ( $year < (int) Config( 'SYEAR' ) )
+	{
+		throw new TeacherMcpToolError( 'school_year must be the current school year (' . (int) Config( 'SYEAR' ) . ') or a later one.' );
+	}
+
+	if ( ! DBGetOne( "SELECT 1 FROM schools WHERE ID='" . (int) UserSchool() . "' AND SYEAR='" . $year . "'" ) )
+	{
+		throw new TeacherMcpToolError( 'School year ' . $name . ' does not exist for this school yet: roll the school over first (School > Rollover).' );
+	}
+
+	$_SESSION['UserSyear'] = (string) $year;
+
+	unset( $_ROSARIO['User'], $_ROSARIO['AllowUse'], $_ROSARIO['AllowEdit'], $_SESSION['UserMP'], $_SESSION['UserCoursePeriod'] );
+
+	if ( ! User( 'STAFF_ID' ) || User( 'PROFILE' ) !== 'admin' )
+	{
+		throw new TeacherMcpToolError( 'The connector\'s owner has no administrator account in ' . $name . ': roll users over first (School > Rollover).' );
+	}
+
+	$permission = TeacherMcpOwnerPermissions()[ $tool['owner'] ];
+
+	$write = ! empty( $tool['write'] ) && $permission['write'];
+
+	if ( ! AllowUse( $permission['program'] )
+		|| ( $write && ! AllowEdit( $permission['program'] ) ) )
+	{
+		throw new TeacherMcpToolError( 'The connector\'s owner is not allowed to ' . ( $write ? 'edit' : 'view' ) . ' ' .
+			$permission['program_title'] . ' in ' . $name . '.' );
+	}
+}
+
+/**
+ * Enrolled students: today in the current school year; in a later one, not dropped
+ * (nobody is enrolled "today" in a year that has not started)
+ *
+ * @return string SQL condition on se (student_enrollment).
+ */
+function _teacherMcpRequestEnrolledSQL()
+{
+	if ( (int) UserSyear() > (int) Config( 'SYEAR' ) )
+	{
+		return "(se.END_DATE IS NULL OR se.END_DATE>=se.START_DATE)";
+	}
+
+	return "se.START_DATE<='" . DBDate() . "'
+		AND (se.END_DATE IS NULL OR se.END_DATE>='" . DBDate() . "')";
 }
 
 /**
@@ -495,8 +578,7 @@ function TeacherMcpToolFindStudents( $args )
 		LEFT JOIN school_gradelevels sg ON sg.ID=se.GRADE_ID
 		WHERE se.SYEAR='" . UserSyear() . "'
 		AND se.SCHOOL_ID='" . UserSchool() . "'
-		AND se.START_DATE<='" . DBDate() . "'
-		AND (se.END_DATE IS NULL OR se.END_DATE>='" . DBDate() . "')" . $where . "
+		AND " . _teacherMcpRequestEnrolledSQL() . $where . "
 		ORDER BY s.LAST_NAME,s.FIRST_NAME
 		LIMIT 1001" );
 

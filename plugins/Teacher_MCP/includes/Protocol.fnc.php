@@ -143,7 +143,8 @@ function TeacherMcpInitialize( $params, $connector )
 	$requests = $connector['CAN_REQUESTS'] === 'Y' ?
 		' Course requests (Scheduling > Requests): get_request_options, find_students, get_student_requests, ' .
 		'save_student_requests, add_course_requests and remove_course_requests run as the administrator who made this connection, ' .
-		'with no teacher_id. Read before changing, and report what you changed.' : '';
+		'with no teacher_id. They work in the current school year, or a later one after Rollover with school_year (2027 for 2027-2028): ' .
+		'pass the same school_year to every request tool, course IDs differ between years. Read before changing, and report what you changed.' : '';
 
 	if ( $connector['CAN_STUDENTS'] === 'Y' )
 	{
@@ -444,6 +445,14 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 		elseif ( ! empty( $tool['owner'] ) )
 		{
 			TeacherMcpActAsOwner( $connector, $tool );
+
+			if ( ! empty( $tool['years'] ) )
+			{
+				// Course requests of a later school year.
+				TeacherMcpUseSchoolYear( $args, $tool );
+
+				unset( $args['school_year'] );
+			}
 		}
 		elseif ( ! isset( $tool['teacher'] ) || $tool['teacher'] !== false )
 		{
