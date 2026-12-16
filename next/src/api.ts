@@ -479,6 +479,20 @@ export interface MsgThread {
 export interface MsgRecipients {
   staff: { staffId: number; name: string; profile: string; departments: string[] }[];
   departments: { id: number; title: string; parentTitle: string | null; members: number }[];
+  /** Student message accounts (used through Claude). */
+  students: { studentId: number; name: string; grade: string | null }[];
+}
+
+/** A student with a messages account; in conversations they are staffId -studentId. */
+export interface MsgStudentAccount {
+  studentId: number;
+  name: string;
+  firstName: string;
+  lastName: string;
+  grade: string | null;
+  active: boolean;
+  createdAt: string;
+  unread: number;
 }
 
 export interface DepartmentsPage {
@@ -1025,7 +1039,7 @@ export const api = {
   messages: (box: 'inbox' | 'starred' | 'sent' | 'archived' | 'all', q: string) =>
     request<{ threads: MsgThreadSummary[]; unread: number }>('GET', 'messages', { box, ...(q ? { q } : {}) }),
   messageThread: (id: number) => request<MsgThread>('GET', 'message-thread', { id }),
-  messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; studentIds?: number[]; body: string }) =>
+  messageSend: (body: { threadId: number; body: string } | { subject: string; staffIds: number[]; departmentIds: number[]; studentIds?: number[]; accountIds?: number[]; body: string }) =>
     request<MsgThread>('POST', 'message-send', {}, body),
   /** A student's teachers (this year), to write to them all. */
   messageStudentTeachers: (id: number) =>
@@ -1037,6 +1051,8 @@ export const api = {
   messageArchive: (threadId: number, archived: boolean) =>
     request<{ threadId: number; archived: boolean; unread: number }>('POST', 'message-archive', {}, { threadId, archived }),
   messageRecipients: () => request<MsgRecipients>('GET', 'message-recipients'),
+  messageAccounts: () => request<{ accounts: MsgStudentAccount[] }>('GET', 'message-accounts'),
+  messageAccount: (body: { studentId: number; remove?: boolean }) => request<{ accounts: MsgStudentAccount[] }>('POST', 'message-account', {}, body),
   messageUnread: () => request<{ unread: number; interventions: number }>('GET', 'message-unread'),
   departments: () => request<DepartmentsPage>('GET', 'departments'),
   departmentSave: (body: { id?: number; parentId?: number | null; title: string }) => request<DepartmentsPage>('POST', 'department-save', {}, body),

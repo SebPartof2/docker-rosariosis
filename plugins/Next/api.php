@@ -73,7 +73,9 @@
  * POST api.php?action=message-star      { threadId, starred }
  * GET  api.php?action=message-students&ids=1,2,3   Which numbers are students the user may open
  * GET  api.php?action=message-student-teachers&id=ID   A student's teachers, to write to them all
- * (message-send also takes studentIds: the teachers of those students.)
+ * (message-send also takes studentIds: the teachers of those students; accountIds: student accounts.)
+ * GET  api.php?action=message-accounts    Admins: student accounts (used through the Teacher MCP), unread counts
+ * POST api.php?action=message-account     Admins: { studentId, remove? } give a student an account, or take it away
  * GET  api.php?action=message-recipients   Staff and departments to write to
  * GET  api.php?action=message-unread       { unread, interventions } (unread intervention log notes)
  *
@@ -186,7 +188,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'quick-swap-student', 'quick-swap-options', 'quick-swap', 'board', 'board-move' ];
 
 // Actions for teachers and administrators alike.
-$both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread',
+$both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread', 'message-accounts', 'message-account',
 	'interventions', 'intervention-create', 'intervention', 'intervention-grades', 'intervention-course', 'intervention-note',
 	'intervention-accommodation', 'intervention-update' ];
 
@@ -536,6 +538,8 @@ switch ( $method . ' ' . $action )
 	case 'GET message-student-teachers':
 	case 'GET message-recipients':
 	case 'GET message-unread':
+	case 'GET message-accounts':
+	case 'POST message-account':
 
 		require_once __DIR__ . '/includes/Section.fnc.php';
 		require_once __DIR__ . '/includes/Messaging.fnc.php';
@@ -554,6 +558,8 @@ switch ( $method . ' ' . $action )
 			case 'POST message-star': NextApiSend( 200, NextMsgStar( NextApiJsonBody() ) );
 			case 'GET message-student-teachers': NextApiSend( 200, NextMsgStudentTeachers( NextApiIntParam( 'id' ) ) );
 			case 'GET message-recipients': NextApiSend( 200, NextMsgRecipients() );
+			case 'GET message-accounts': NextApiSend( 200, NextMsgStudentAccounts() );
+			case 'POST message-account': NextApiSend( 200, NextMsgStudentAccountSave( NextApiJsonBody() ) );
 			case 'GET message-unread':
 
 				// The menu's badges: messages and intervention log notes.

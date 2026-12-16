@@ -24,6 +24,7 @@ require_once __DIR__ . '/includes/Students.fnc.php';
 require_once __DIR__ . '/includes/OfficeAttendance.fnc.php';
 require_once __DIR__ . '/includes/Departments.fnc.php';
 require_once __DIR__ . '/includes/Messages.fnc.php';
+require_once __DIR__ . '/includes/StudentMessages.fnc.php';
 require_once __DIR__ . '/includes/Interventions.fnc.php';
 
 /**

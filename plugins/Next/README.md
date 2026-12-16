@@ -120,6 +120,11 @@ where it has them:
   `next_msg_participants` and `next_msg_messages` (`messaging.sql`) are created
   on first use. The app polls `message-unread` every minute for the header and
   menu badges. Teacher MCP tools use the same functions (`includes/Messaging.fnc.php`).
+  Student accounts: administrators (Students > Student Info) give a few students
+  messages (Messages > Student accounts, `next_msg_student_accounts`). Students
+  use them only through the Teacher MCP: any administrator's connector reads and
+  sends as them. Staff write to them from New message, and see a Student tag on
+  their messages. In conversations a student is `STAFF_ID` -`STUDENT_ID`.
 - Interventions (teachers and admins, `includes/Interventions.fnc.php`): an
   administrator (Students > Student Info) opens one for a student with a start
   date and a case manager (any admin or teacher of the school year), adds

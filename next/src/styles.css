@@ -1188,3 +1188,11 @@ table.list.qs-periods td { vertical-align: middle; }
   .bd-find .input { width: 100%; }
   .bd-pending { flex-wrap: wrap; }
 }
+
+/* Messages: student accounts (admins) */
+.msg-meta .tag { margin-left: 6px; }
+.msg-acc-results { list-style: none; margin: 4px 0 16px; padding: 0; border: 1px solid #ddd; border-radius: 4px; }
+.msg-acc-results li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid #eee; }
+.msg-acc-results li:last-child { border-bottom: 0; }
+.msg-acc-table { margin-top: 8px; }
+.msg-acc-table .tag { margin-left: 8px; }

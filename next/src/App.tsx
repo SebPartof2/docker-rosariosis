@@ -652,7 +652,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   else if (page === 'messages')
     content = (
       <MessagesPage
-        thread={id === 'new' ? 'new' : cp || undefined}
+        thread={id === 'new' ? 'new' : id === 'accounts' && session.user.profile === 'admin' ? 'accounts' : cp || undefined}
         box={(['starred', 'sent', 'archived'] as const).find((b) => b === route.query.get('box')) ?? 'inbox'}
         q={route.query.get('q') ?? ''}
       />

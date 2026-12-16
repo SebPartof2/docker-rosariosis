@@ -8,6 +8,8 @@
  *   message they have read, ARCHIVED hides it from their inbox until a new message,
  *   STARRED keeps it in their Starred folder.
  * - next_msg_messages: the messages.
+ * - next_msg_student_accounts: students with messages (used through the Teacher
+ *   MCP); in conversations a student is STAFF_ID -STUDENT_ID.
  *
  * Staff IDs change at Rollover: a user's earlier IDs (staff.ROLLOVER_ID chain)
  * count as theirs, so conversations carry over to the next school year.
@@ -42,3 +44,11 @@ CREATE TABLE IF NOT EXISTS next_msg_messages (
 );
 
 CREATE INDEX IF NOT EXISTS next_msg_messages_thread ON next_msg_messages (thread_id, id);
+
+CREATE TABLE IF NOT EXISTS next_msg_student_accounts (
+	school_id integer NOT NULL,
+	student_id integer NOT NULL,
+	created_by integer NOT NULL,
+	created_at timestamp DEFAULT current_timestamp,
+	PRIMARY KEY (school_id, student_id)
+);

@@ -12,6 +12,12 @@
  *
  * Used by Next (api.php) and by the Teacher MCP tools, which act as a teacher.
  *
+ * Student accounts: a few students (picked by administrators) have messages too,
+ * used through the Teacher MCP only (admin connectors act as them). In
+ * conversations a student is the negative of their student ID (participant and
+ * author STAFF_ID -123 is student 123). With $next_msg_student set, the functions
+ * act as that student instead of the user (NextMsgActAsStudent()).
+ *
  * @package Next
  */
 
@@ -37,6 +43,17 @@ function NextMsgInstall()
 	}
 
 	// Added after the first release.
+	if ( ! DBGetOne( "SELECT 1 WHERE to_regclass('next_msg_student_accounts') IS NOT NULL" ) )
+	{
+		DBQuery( "CREATE TABLE IF NOT EXISTS next_msg_student_accounts (
+			school_id integer NOT NULL,
+			student_id integer NOT NULL,
+			created_by integer NOT NULL,
+			created_at timestamp DEFAULT current_timestamp,
+			PRIMARY KEY (school_id, student_id)
+		)" );
+	}
+
 	if ( ! DBGetOne( "SELECT 1 FROM information_schema.columns
 		WHERE table_name='next_msg_participants' AND column_name='starred'" ) )
 	{
@@ -51,7 +68,15 @@ function NextMsgInstall()
  */
 function _nextMsgMe()
 {
+	global $next_msg_student;
+
 	static $cache = [];
+
+	if ( ! empty( $next_msg_student ) )
+	{
+		// Acting as a student account.
+		return [ -(int) $next_msg_student ];
+	}
 
 	$staff_id = (int) User( 'STAFF_ID' );
 
@@ -76,6 +101,36 @@ function _nextMsgMe()
 }
 
 /**
+ * Act as a student account (Teacher MCP), or as the user again
+ *
+ * @param int $student_id Student ID with an account in the school; 0: the user.
+ *
+ * @return array|null { studentId, name, ... } 404 account_not_found when the student has no account.
+ */
+function NextMsgActAsStudent( $student_id )
+{
+	global $next_msg_student;
+
+	$next_msg_student = 0;
+
+	if ( ! $student_id )
+	{
+		return null;
+	}
+
+	$account = issetVal( NextMsgStudentAccountsList( [ (int) $student_id ] )[ (int) $student_id ] );
+
+	if ( ! $account )
+	{
+		NextApiSend( 404, [ 'error' => 'account_not_found' ] );
+	}
+
+	$next_msg_student = (int) $student_id;
+
+	return $account;
+}
+
+/**
  * SQL list of the user's staff IDs
  *
  * @return string
@@ -86,7 +141,7 @@ function _nextMsgMeSQL()
 }
 
 /**
- * Names of staff IDs (any school year)
+ * Names of staff IDs (any school year), and of student accounts (negative IDs: profile student)
  *
  * @param int[] $ids Staff IDs.
  *
@@ -96,16 +151,42 @@ function _nextMsgPeople( $ids )
 {
 	$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
 
+	$people = [];
+
+	$students = array_map( 'abs', array_filter( $ids, function( $id )
+	{
+		return $id < 0;
+	} ) );
+
+	$ids = array_filter( $ids, function( $id )
+	{
+		return $id > 0;
+	} );
+
+	if ( $students )
+	{
+		$rows = DBGet( "SELECT STUDENT_ID,FIRST_NAME,LAST_NAME
+			FROM students
+			WHERE STUDENT_ID IN (" . implode( ',', $students ) . ")" );
+
+		foreach ( (array) $rows as $row )
+		{
+			$people[ -(int) $row['STUDENT_ID'] ] = [
+				'name' => trim( $row['FIRST_NAME'] . ' ' . $row['LAST_NAME'] ),
+				'profile' => 'student',
+				'person' => 'st:' . (int) $row['STUDENT_ID'],
+			];
+		}
+	}
+
 	if ( ! $ids )
 	{
-		return [];
+		return $people;
 	}
 
 	$rows = DBGet( "SELECT STAFF_ID,FIRST_NAME,LAST_NAME,PROFILE,USERNAME
 		FROM staff
 		WHERE STAFF_ID IN (" . implode( ',', $ids ) . ")" );
-
-	$people = [];
 
 	foreach ( (array) $rows as $row )
 	{
@@ -117,6 +198,18 @@ function _nextMsgPeople( $ids )
 	}
 
 	return $people;
+}
+
+/**
+ * Name of someone no longer in the database
+ *
+ * @param int $id Staff ID, or a student account (negative).
+ *
+ * @return string
+ */
+function _nextMsgGone( $id )
+{
+	return $id < 0 ? 'Former student' : 'Former staff';
 }
 
 /**
@@ -168,7 +261,7 @@ function _nextMsgParticipants( $thread_ids )
 
 		$out[ $thread_id ][] = [
 			'staffId' => $staff_id,
-			'name' => $person ? $person['name'] : 'Former staff',
+			'name' => $person ? $person['name'] : _nextMsgGone( $staff_id ),
 			'profile' => $person ? $person['profile'] : null,
 		];
 	}
@@ -229,7 +322,9 @@ function NextMsgThreads( $box = 'inbox', $query = '', $unread_only = false, $lim
 		$where .= " AND (LOWER(t.SUBJECT) LIKE " . $like . "
 			OR EXISTS (SELECT 1 FROM next_msg_messages mm WHERE mm.THREAD_ID=t.ID AND LOWER(mm.BODY) LIKE " . $like . ")
 			OR EXISTS (SELECT 1 FROM next_msg_participants pp JOIN staff ss ON ss.STAFF_ID=pp.STAFF_ID
-				WHERE pp.THREAD_ID=t.ID AND LOWER(ss.FIRST_NAME||' '||ss.LAST_NAME) LIKE " . $like . "))";
+				WHERE pp.THREAD_ID=t.ID AND LOWER(ss.FIRST_NAME||' '||ss.LAST_NAME) LIKE " . $like . ")
+			OR EXISTS (SELECT 1 FROM next_msg_participants pp JOIN students st ON st.STUDENT_ID=-pp.STAFF_ID
+				WHERE pp.THREAD_ID=t.ID AND pp.STAFF_ID<0 AND LOWER(st.FIRST_NAME||' '||st.LAST_NAME) LIKE " . $like . "))";
 	}
 
 	$limit = max( 1, min( 200, (int) $limit ) );
@@ -279,7 +374,7 @@ function NextMsgThreads( $box = 'inbox', $query = '', $unread_only = false, $lim
 
 			$last[ (int) $row['THREAD_ID'] ] = [
 				'staffId' => $staff_id,
-				'name' => isset( $people[ $staff_id ] ) ? $people[ $staff_id ]['name'] : 'Former staff',
+				'name' => isset( $people[ $staff_id ] ) ? $people[ $staff_id ]['name'] : _nextMsgGone( $staff_id ),
 				'mine' => in_array( $staff_id, _nextMsgMe(), true ),
 				'body' => mb_substr( preg_replace( '/\s+/u', ' ', $row['BODY'] ), 0, 160 ),
 			];
@@ -411,7 +506,7 @@ function NextMsgThread( $id, $mark_read = true )
 		$messages[] = [
 			'id' => (int) $row['ID'],
 			'staffId' => $staff_id,
-			'name' => isset( $people[ $staff_id ] ) ? $people[ $staff_id ]['name'] : 'Former staff',
+			'name' => isset( $people[ $staff_id ] ) ? $people[ $staff_id ]['name'] : _nextMsgGone( $staff_id ),
 			'mine' => $mine,
 			'body' => $row['BODY'],
 			'createdAt' => substr( $row['CREATED_AT'], 0, 19 ),
@@ -443,7 +538,9 @@ function NextMsgThread( $id, $mark_read = true )
 /**
  * Who the user can write to: the school's teachers and administrators this year, and departments
  *
- * @return array { staff: [ { staffId, name, profile, departments } ], departments: [ { id, title, parentTitle, members } ] }
+ * And the school's student accounts.
+ *
+ * @return array { staff: [ { staffId, name, profile, departments } ], departments: [ { id, title, parentTitle, members } ], students: [ { studentId, name, grade } ] }
  */
 function NextMsgRecipients()
 {
@@ -451,7 +548,7 @@ function NextMsgRecipients()
 
 	NextDeptInstall();
 
-	$me = (int) User( 'STAFF_ID' );
+	$me = _nextMsgMe()[0];
 
 	$staff = array_values( array_filter( NextAddDepartments( _nextDeptStaff() ), function( $s ) use ( $me )
 	{
@@ -484,6 +581,13 @@ function NextMsgRecipients()
 				'members' => count( _nextMsgDepartmentStaff( $d['id'] ) ),
 			];
 		}, $departments ),
+		'students' => array_values( array_filter( array_map( function( $a )
+		{
+			return [ 'studentId' => $a['studentId'], 'name' => $a['name'], 'grade' => $a['grade'] ];
+		}, array_values( NextMsgStudentAccountsList() ) ), function( $a ) use ( $me )
+		{
+			return -$a['studentId'] !== $me;
+		} ) ),
 	];
 }
 
@@ -544,7 +648,7 @@ function _nextMsgBody( $value )
 /**
  * Send a message: a reply in a conversation, or a new conversation
  *
- * @param array $body { threadId, body } or { subject, staffIds, departmentIds, body }
+ * @param array $body { threadId, body } or { subject, staffIds, departmentIds, studentIds (their teachers), accountIds (student accounts), body }
  *
  * @return array The conversation (NextMsgThread()).
  */
@@ -554,7 +658,7 @@ function NextMsgSend( $body )
 
 	$text = _nextMsgBody( isset( $body['body'] ) ? $body['body'] : '' );
 
-	$me = (int) User( 'STAFF_ID' );
+	$me = _nextMsgMe()[0];
 
 	$thread_id = isset( $body['threadId'] ) ? (int) $body['threadId'] : 0;
 
@@ -621,6 +725,18 @@ function NextMsgSend( $body )
 
 				$recipients = array_merge( $recipients, array_intersect( _nextMsgStudentTeachers( $student_id ), $allowed ) );
 			}
+		}
+
+		$accounts = NextMsgStudentAccountsList();
+
+		foreach ( (array) ( isset( $body['accountIds'] ) ? $body['accountIds'] : [] ) as $student_id )
+		{
+			if ( ! isset( $accounts[ (int) $student_id ] ) )
+			{
+				NextApiSend( 400, [ 'error' => 'bad_account', 'studentId' => (int) $student_id ] );
+			}
+
+			$recipients[] = -(int) $student_id;
 		}
 
 		$recipients = array_values( array_diff( array_unique( $recipients ), [ $me ] ) );
@@ -804,4 +920,138 @@ function NextMsgStudentTeachers( $student_id )
 		'name' => $visible[ $student_id ],
 		'teachers' => $teachers,
 	];
+}
+
+/**
+ * The school's student accounts
+ *
+ * @param int[]|null $student_ids Only these students; null: all.
+ *
+ * @return array [ student ID => { studentId, name, firstName, lastName, grade, active, createdAt } ] By name.
+ */
+function NextMsgStudentAccountsList( $student_ids = null )
+{
+	NextMsgInstall();
+
+	$where = '';
+
+	if ( $student_ids !== null )
+	{
+		$student_ids = array_filter( array_map( 'intval', (array) $student_ids ) );
+
+		if ( ! $student_ids )
+		{
+			return [];
+		}
+
+		$where = " AND a.STUDENT_ID IN (" . implode( ',', $student_ids ) . ")";
+	}
+
+	$rows = DBGet( "SELECT a.STUDENT_ID,a.CREATED_AT,s.FIRST_NAME,s.LAST_NAME,
+		(SELECT gl.SHORT_NAME FROM student_enrollment se
+			JOIN school_gradelevels gl ON gl.ID=se.GRADE_ID
+			WHERE se.STUDENT_ID=a.STUDENT_ID AND se.SCHOOL_ID=a.SCHOOL_ID AND se.SYEAR='" . UserSyear() . "'
+			ORDER BY se.START_DATE DESC LIMIT 1) AS GRADE,
+		EXISTS(SELECT 1 FROM student_enrollment se
+			WHERE se.STUDENT_ID=a.STUDENT_ID AND se.SCHOOL_ID=a.SCHOOL_ID AND se.SYEAR='" . UserSyear() . "'
+			AND se.START_DATE<='" . DBDate() . "' AND (se.END_DATE IS NULL OR se.END_DATE>='" . DBDate() . "')) AS ACTIVE
+		FROM next_msg_student_accounts a
+		JOIN students s ON s.STUDENT_ID=a.STUDENT_ID
+		WHERE a.SCHOOL_ID='" . UserSchool() . "'" . $where . "
+		ORDER BY LOWER(s.LAST_NAME),LOWER(s.FIRST_NAME),a.STUDENT_ID" );
+
+	$accounts = [];
+
+	foreach ( (array) $rows as $row )
+	{
+		$accounts[ (int) $row['STUDENT_ID'] ] = [
+			'studentId' => (int) $row['STUDENT_ID'],
+			'name' => trim( $row['FIRST_NAME'] . ' ' . $row['LAST_NAME'] ),
+			'firstName' => $row['FIRST_NAME'],
+			'lastName' => $row['LAST_NAME'],
+			'grade' => $row['GRADE'],
+			'active' => _nextMsgBool( $row['ACTIVE'] ),
+			'createdAt' => substr( $row['CREATED_AT'], 0, 19 ),
+		];
+	}
+
+	return $accounts;
+}
+
+/**
+ * Administrators who can manage student accounts (Students > Student Info)
+ */
+function _nextMsgAccountsAllowed()
+{
+	if ( User( 'PROFILE' ) !== 'admin' || ! AllowUse( 'Students/Student.php' ) )
+	{
+		NextApiSend( 403, [ 'error' => 'not_allowed' ] );
+	}
+}
+
+/**
+ * Student accounts, with their unread counts
+ *
+ * @return array { accounts: [ { studentId, name, firstName, lastName, grade, active, createdAt, unread } ] }
+ */
+function NextMsgStudentAccounts()
+{
+	global $next_msg_student;
+
+	_nextMsgAccountsAllowed();
+
+	$accounts = array_values( NextMsgStudentAccountsList() );
+
+	$was = $next_msg_student;
+
+	foreach ( $accounts as &$account )
+	{
+		$next_msg_student = $account['studentId'];
+
+		$account['unread'] = NextMsgUnreadCount();
+	}
+
+	unset( $account );
+
+	$next_msg_student = $was;
+
+	return [ 'accounts' => $accounts ];
+}
+
+/**
+ * Give a student an account, or take it away (administrators)
+ *
+ * Taking it away keeps their conversations (the others still see them); given
+ * an account again, the student finds them back.
+ *
+ * @param array $body { studentId, remove }.
+ *
+ * @return array NextMsgStudentAccounts()
+ */
+function NextMsgStudentAccountSave( $body )
+{
+	_nextMsgAccountsAllowed();
+
+	$student_id = (int) issetVal( $body['studentId'] );
+
+	if ( ! empty( $body['remove'] ) )
+	{
+		DBQuery( "DELETE FROM next_msg_student_accounts
+			WHERE SCHOOL_ID='" . UserSchool() . "'
+			AND STUDENT_ID='" . $student_id . "'" );
+
+		return NextMsgStudentAccounts();
+	}
+
+	require_once __DIR__ . '/Student.fnc.php';
+	require_once __DIR__ . '/AdminStudents.fnc.php';
+
+	// 404 student_not_found when not enrolled in the school this year.
+	_nextAdminStudentRow( $student_id );
+
+	DBQuery( "INSERT INTO next_msg_student_accounts (SCHOOL_ID,STUDENT_ID,CREATED_BY)
+		VALUES ('" . UserSchool() . "','" . $student_id . "','" . (int) User( 'STAFF_ID' ) . "')
+		ON CONFLICT DO NOTHING" );
+
+	return NextMsgStudentAccounts();
 }

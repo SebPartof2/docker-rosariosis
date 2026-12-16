@@ -93,6 +93,11 @@ connector has more than one teacher, and optional when it has one.
 | `send_message` | New conversation to staff and/or departments | Messages |
 | `reply_message` | Reply in a conversation | Messages |
 | `archive_message_thread` | Archive or unarchive a conversation, for the teacher only | Messages |
+| `list_student_message_accounts` | Students with a messages account: grade, enrolled today, unread. Any connector made by an administrator | Admin connector |
+| `add_student_message_account` / `remove_student_message_account` | Give a student (enrolled this year) a messages account, or take it away (their conversations stay) | Admin connector |
+| `list_student_messages` / `read_student_message_thread` | A student account's conversations, and one conversation's messages, as for a teacher | Admin connector |
+| `list_student_message_recipients` | Staff, departments and other student accounts a student can write to | Admin connector |
+| `send_student_message` / `reply_student_message` / `archive_student_message_thread` | Write, reply or archive as a student account | Admin connector |
 | `list_interventions` | Interventions whose team the teacher is on (case manager, intervenist or teacher of the student): open, closed or all; by student | |
 | `get_intervention` | One intervention: student (Program, Position), Dorm, DA, Ohana, team, accommodations, log, this quarter's grades and their average | |
 | `add_intervention_note` | A note in the intervention's log, as the teacher; notes cannot be edited. Open interventions | |
@@ -167,6 +172,7 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - `includes/Departments.fnc.php`: department tool.
 - `includes/Messages.fnc.php`: internal message tools.
 - `includes/Interventions.fnc.php`: intervention tools (Next > Interventions).
+- `includes/StudentMessages.fnc.php`: student message account tools (admin connectors).
 - `install.sql`: tables (PostgreSQL).
 
 The older `MCP_Server` plugin is a separate read-only server that uses bearer

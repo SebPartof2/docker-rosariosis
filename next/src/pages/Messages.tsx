@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type MsgRecipients, type MsgThread, type MsgThreadSummary } from '../api';
+import { api, ApiError, type MsgRecipients, type MsgStudentAccount, type MsgThread, type MsgThreadSummary, type StudentListItem } from '../api';
 import { Page, useSession } from '../App';
 import { Avatar, StudentCard } from '../components/StudentCard';
 import { Icon } from '../icons';
@@ -47,7 +47,8 @@ function realToday(): string {
  * Internal messages between the school's teachers and administrators:
  * conversation list on the left, the open conversation (or a new message) on the right.
  */
-export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: number | 'new'; box?: Box; q?: string }) {
+export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: number | 'new' | 'accounts'; box?: Box; q?: string }) {
+  const session = useSession();
   const [threads, setThreads] = useState<MsgThreadSummary[] | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState(q);
@@ -85,6 +86,11 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
         <button type="button" className="btn primary" onClick={() => go('/messages/new')}>
           <Icon name="mail" size={18} /> New message
         </button>
+        {session.user.profile === 'admin' && (
+          <button type="button" className="btn" aria-pressed={thread === 'accounts'} onClick={() => go('/messages/accounts')}>
+            <Icon name="person" size={18} /> Student accounts
+          </button>
+        )}
         <div className="seg" role="group" aria-label="Folder">
           {BOXES.map((b) => (
             <button key={b.box} type="button" aria-pressed={box === b.box} onClick={() => navigate('/messages', { box: b.box === 'inbox' ? undefined : b.box })}>
@@ -154,6 +160,8 @@ export function MessagesPage({ thread, box = 'inbox', q = '' }: { thread?: numbe
         <div className="panel msg-pane">
           {thread === 'new' ? (
             <Compose onSent={(t) => go(`/messages/${t.id}`)} onCancel={() => go('/messages')} />
+          ) : thread === 'accounts' ? (
+            <StudentAccounts onBack={() => go('/messages')} />
           ) : thread ? (
             <ThreadView
               key={thread}
@@ -315,6 +323,7 @@ function ThreadView({
               <div className="msg-body">
                 <div className="msg-meta">
                   <b>{m.mine ? 'You' : m.name}</b>
+                  {!m.mine && m.staffId < 0 && <span className="tag">Student</span>}
                   <span className="muted" title={whenLong(m.createdAt)}>
                     {when(m.createdAt, today)}
                   </span>
@@ -370,7 +379,8 @@ function ThreadView({
 type Pick =
   | { kind: 'staff'; id: number; label: string }
   | { kind: 'dept'; id: number; label: string; members: number }
-  | { kind: 'student'; id: number; label: string; members: number };
+  | { kind: 'student'; id: number; label: string; members: number }
+  | { kind: 'account'; id: number; label: string };
 
 function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCancel: () => void }) {
   const [options, setOptions] = useState<MsgRecipients | null>(null);
@@ -431,6 +441,12 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
         label: s.name,
         sub: [s.profile === 'admin' ? 'Administrator' : 'Teacher', ...s.departments].join(' · '),
       })),
+      ...(options.students ?? []).map((s) => ({
+        kind: 'account' as const,
+        id: s.studentId,
+        label: s.name,
+        sub: ['Student', s.grade && `Grade ${s.grade}`, `${s.studentId}`].filter(Boolean).join(' · '),
+      })),
     ];
     const byStudent: (Pick & { sub: string })[] =
       student && student.id === studentId && !picked.has(`student${student.id}`)
@@ -471,6 +487,7 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
         staffIds: to.filter((p) => p.kind === 'staff').map((p) => p.id),
         departmentIds: to.filter((p) => p.kind === 'dept').map((p) => p.id),
         studentIds: to.filter((p) => p.kind === 'student').map((p) => p.id),
+        accountIds: to.filter((p) => p.kind === 'account').map((p) => p.id),
         body,
       });
       setUnsaved(false);
@@ -504,10 +521,11 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
           <label htmlFor="msg-to">To</label>
           <div className="msg-to">
             {to.map((p) => (
-              <span key={`${p.kind}${p.id}`} className={`msg-chip${p.kind !== 'staff' ? ' dept' : ''}`}>
-                {p.kind !== 'staff' && <Icon name="roster" size={14} />}
+              <span key={`${p.kind}${p.id}`} className={`msg-chip${p.kind === 'dept' || p.kind === 'student' ? ' dept' : ''}`}>
+                {(p.kind === 'dept' || p.kind === 'student') && <Icon name="roster" size={14} />}
                 {p.label}
-                {p.kind !== 'staff' && <span className="muted"> ({p.members})</span>}
+                {p.kind === 'account' && <span className="muted"> (student)</span>}
+                {(p.kind === 'dept' || p.kind === 'student') && <span className="muted"> ({p.members})</span>}
                 <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setTo((list) => list.filter((x) => x !== p))}>
                   <Icon name="close" size={14} />
                 </button>
@@ -543,7 +561,7 @@ function Compose({ onSent, onCancel }: { onSent: (t: MsgThread) => void; onCance
               {matches.map((m, i) => (
                 <li key={`${m.kind}${m.id}`} role="option" aria-selected={i === active}>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(m)} className={i === active ? 'active' : undefined}>
-                    {m.kind !== 'staff' && <Icon name="roster" size={16} color="#616161" />}
+                    {(m.kind === 'dept' || m.kind === 'student') && <Icon name="roster" size={16} color="#616161" />}
                     <b>{m.label}</b>
                     <span className="muted">{m.sub}</span>
                   </button>
@@ -610,3 +628,137 @@ function StarButton({ threadId, starred, onChange, className }: { threadId: numb
   );
 }
 
+
+/**
+ * Administrators: the students who have messages. They use them through Claude
+ * only (any administrator's Claude connector can read and send as them); staff
+ * write to them from New message.
+ */
+function StudentAccounts({ onBack }: { onBack: () => void }) {
+  const [accounts, setAccounts] = useState<MsgStudentAccount[] | null>(null);
+  const [error, setError] = useState('');
+  const [find, setFind] = useState('');
+  const [results, setResults] = useState<StudentListItem[] | null>(null);
+  const [busy, setBusy] = useState(0);
+
+  useEffect(() => {
+    api
+      .messageAccounts()
+      .then((r) => setAccounts(r.accounts))
+      .catch((e) => setError(e instanceof ApiError && e.code === 'not_allowed' ? 'You cannot manage student accounts (Students > Student Info).' : 'Could not load the accounts.'));
+  }, []);
+
+  useEffect(() => {
+    const q = find.trim();
+    if (!q) return setResults(null);
+    let live = true;
+    const t = window.setTimeout(() => {
+      api
+        .students(q)
+        .then((r) => live && setResults(r.students.slice(0, 8)))
+        .catch(() => live && setResults([]));
+    }, 250);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [find]);
+
+  async function save(studentId: number, remove = false) {
+    if (remove && !window.confirm('Remove this student\'s messages account? Their conversations stay, and come back if you add them again.')) return;
+    setBusy(studentId);
+    setError('');
+    try {
+      setAccounts((await api.messageAccount({ studentId, remove })).accounts);
+      setFind('');
+    } catch (e) {
+      setError(e instanceof ApiError && e.code === 'student_not_found' ? 'That student is not enrolled this year.' : 'Could not save. Try again.');
+    } finally {
+      setBusy(0);
+    }
+  }
+
+  const has = new Set(accounts?.map((a) => a.studentId));
+
+  return (
+    <div className="msg-accounts">
+      <div className="msg-head">
+        <button type="button" className="linkish msg-back" onClick={onBack}>
+          <Icon name="chevL" size={18} /> Messages
+        </button>
+        <div className="msg-head-main">
+          <h2>Student accounts</h2>
+          <div className="muted">Used through Claude: any administrator's connector can read and send as these students.</div>
+        </div>
+      </div>
+      <div className="msg-compose-body">
+        {error && <div className="notice err">{error}</div>}
+        <div className="field">
+          <label htmlFor="msg-acc-find">Add a student</label>
+          <input id="msg-acc-find" className="input" type="search" autoComplete="off" placeholder="Name or student ID" value={find} onChange={(e) => setFind(e.target.value)} />
+        </div>
+        {results && (
+          <ul className="msg-acc-results">
+            {results.map((s) => (
+              <li key={s.studentId}>
+                <Avatar name={`${s.firstName} ${s.lastName}`} photo={s.photo} size={28} />
+                <span className="grow">
+                  {s.lastName}, {s.firstName} <span className="muted">{s.studentId}{s.grade && ` · Gr ${s.grade}`}</span>
+                </span>
+                {has.has(s.studentId) ? (
+                  <span className="muted">Has an account</span>
+                ) : (
+                  <button type="button" className="btn" disabled={busy === s.studentId} onClick={() => save(s.studentId)}>
+                    <Icon name="add" size={16} /> Add
+                  </button>
+                )}
+              </li>
+            ))}
+            {results.length === 0 && <li className="muted">No students match.</li>}
+          </ul>
+        )}
+        {!accounts && !error && <div className="empty">Loading…</div>}
+        {accounts && (
+          <table className="list msg-acc-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>ID</th>
+                <th>Grade</th>
+                <th>Unread</th>
+                <th aria-label="Remove" />
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((a) => (
+                <tr key={a.studentId}>
+                  <td>
+                    <b>
+                      {a.lastName}, {a.firstName}
+                    </b>
+                    {!a.active && <span className="tag">Not enrolled today</span>}
+                  </td>
+                  <td>{a.studentId}</td>
+                  <td>{a.grade ?? '—'}</td>
+                  <td>{a.unread || '—'}</td>
+                  <td>
+                    <button type="button" className="btn" disabled={busy === a.studentId} onClick={() => save(a.studentId, true)}>
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {accounts.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="muted">
+                    No student has an account yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

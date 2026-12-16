@@ -170,6 +170,17 @@ function TeacherMcpInitialize( $params, $connector )
 			'share them only with the teacher. Confirm recipients and text with the user before sending, and report what you sent.';
 	}
 
+	$owner = TeacherMcpOwner( $connector );
+
+	if ( $owner && $owner['PROFILE'] === 'admin' )
+	{
+		$requests .= ' Student message accounts (Next > Messages): a few trusted students have messages, used only through you. ' .
+			'list_student_message_accounts lists them (student_id); list_student_messages, read_student_message_thread, ' .
+			'list_student_message_recipients, send_student_message, reply_student_message and archive_student_message_thread ' .
+			'act as one of them (student_id, no teacher_id). add_student_message_account and remove_student_message_account ' .
+			'only when the user asks. Confirm recipients and text with the user before sending, and report what you sent.';
+	}
+
 	if ( $teachers )
 	{
 		$requests .= ' Student interventions (Next > Interventions), as the teacher (teacher_id), only those whose team the teacher is on: ' .
@@ -314,9 +325,18 @@ function TeacherMcpActAs( $args, $connector )
  *
  * @return string
  */
-function TeacherMcpNextErrorText( NextApiError $e, $owner = false )
+function TeacherMcpNextErrorText( NextApiError $e, $owner = false, $student = false )
 {
-	$messages = $owner ? [
+	$messages = $student ? [
+		'thread_not_found' => 'Conversation not found among this student\'s messages (see list_student_messages).',
+		'account_not_found' => 'This student has no messages account (see list_student_message_accounts).',
+		'bad_account' => 'Unknown account_ids: not a student message account (see list_student_message_recipients).',
+		'no_recipients' => 'No one to send to: give staff_ids, department_ids or account_ids (see list_student_message_recipients). A student cannot write only to themselves.',
+		'student_not_found' => 'Student not found: not enrolled in the school this school year.',
+		'not_allowed' => 'The connector\'s owner is not allowed to view Students > Student Info in RosarioSIS.',
+	] : [];
+
+	$messages += $owner ? [
 		'student_not_found' => 'Student not found: not enrolled in the school this school year (see search_students).',
 		'section_not_found' => 'Section not found among the student\'s courses this school year (see get_student_grades).',
 		'plan_not_found' => 'Graduation plan not found in this school (get_student_graduation and list_graduation_students list the plans).',
@@ -393,10 +413,11 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 		return isset( $all[ $name ] ) ?
 			TeacherMcpRpcResult( $id, [
 				'content' => [ [ 'type' => 'text', 'text' => 'This connection is not allowed to ' .
+					( ! empty( $all[ $name ]['admin'] ) ? 'use student message accounts (only connectors made by an administrator can)' :
 					( ! empty( $all[ $name ]['owner'] ) ? TeacherMcpOwnerPermissions()[ $all[ $name ]['owner'] ]['what'] :
 						( ! empty( $all[ $name ]['messages'] ) && ( ! isset( $connector['CAN_MESSAGES'] ) || $connector['CAN_MESSAGES'] !== 'Y' ) ? $what['messages'] :
 						( empty( $connector['TEACHER_IDS'] ) ? 'act as a teacher (it has none)' :
-							$what[ $all[ $name ]['write'] ] ) ) ) .
+							$what[ $all[ $name ]['write'] ] ) ) ) ) .
 					'. The connector\'s owner can allow it on the Claude connectors page in Next.' ] ],
 				'isError' => true,
 			] ) :
@@ -416,7 +437,11 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 
 	try
 	{
-		if ( ! empty( $tool['owner'] ) )
+		if ( ! empty( $tool['admin'] ) )
+		{
+			TeacherMcpActAsAdmin( $connector );
+		}
+		elseif ( ! empty( $tool['owner'] ) )
 		{
 			TeacherMcpActAsOwner( $connector, $tool );
 		}
@@ -446,10 +471,13 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	}
 	catch ( NextApiError $e )
 	{
-		$text = TeacherMcpNextErrorText( $e, ! empty( $tool['owner'] ) );
+		$text = TeacherMcpNextErrorText( $e, ! empty( $tool['owner'] ), ! empty( $tool['admin'] ) );
 
 		$is_error = true;
 	}
+
+	// Student message accounts: back to the connector's own identity.
+	$GLOBALS['next_msg_student'] = 0;
 
 	return TeacherMcpRpcResult( $id, [
 		'content' => [ [ 'type' => 'text', 'text' => $text ] ],

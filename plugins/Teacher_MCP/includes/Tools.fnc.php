@@ -27,6 +27,8 @@ class TeacherMcpToolError extends Exception
  * messages: true for the message tools (connector CAN_MESSAGES, reading too).
  * teacher: false when the tool needs no teacher.
  * owner: runs as the connector's owner (course requests, Requests.fnc.php).
+ * admin: runs as the connector's owner, who must be an administrator; no other
+ * permission (student message accounts, StudentMessages.fnc.php).
  *
  * @return array
  */
@@ -347,7 +349,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools() + TeacherMcpInterventionTools();
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools() + TeacherMcpInterventionTools() + TeacherMcpStudentMessageTools();
 }
 
 /**
@@ -359,8 +361,18 @@ function TeacherMcpTools()
  */
 function TeacherMcpConnectorTools( $connector )
 {
-	return array_filter( TeacherMcpTools(), function( $tool ) use ( $connector )
+	$owner = TeacherMcpOwner( $connector );
+
+	$admin = $owner && $owner['PROFILE'] === 'admin';
+
+	return array_filter( TeacherMcpTools(), function( $tool ) use ( $connector, $admin )
 	{
+		if ( ! empty( $tool['admin'] ) )
+		{
+			// Student message accounts: any connector made by an administrator.
+			return $admin;
+		}
+
 		if ( ! empty( $tool['owner'] ) )
 		{
 			// Administrators' tools: only with their permission.
@@ -431,6 +443,34 @@ function TeacherMcpActAsOwner( $connector, $tool )
 	{
 		throw new TeacherMcpToolError( 'The connector\'s owner is not allowed to ' . ( $write ? 'edit' : 'view' ) . ' ' .
 			$permission['program_title'] . ' in RosarioSIS.' );
+	}
+}
+
+/**
+ * Act as the connector's owner, who must be an administrator (student message accounts)
+ *
+ * @param array $connector Connector.
+ *
+ * @throws TeacherMcpToolError
+ */
+function TeacherMcpActAsAdmin( $connector )
+{
+	global $_ROSARIO;
+
+	$_SESSION['STAFF_ID'] = (int) $connector['OWNER_STAFF_ID'];
+
+	unset( $_ROSARIO['User'] );
+
+	if ( User( 'PROFILE' ) !== 'admin' )
+	{
+		throw new TeacherMcpToolError( 'Only a connector made by an administrator can use student message accounts.' );
+	}
+
+	NextApiEnsureContext();
+
+	if ( ! UserSchool() )
+	{
+		throw new TeacherMcpToolError( 'The connector\'s owner has no school this school year.' );
 	}
 }
 
