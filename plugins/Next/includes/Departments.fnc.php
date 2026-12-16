@@ -77,29 +77,38 @@ function NextDeptAllowed( $edit = false )
  */
 function _nextDeptCarryForward()
 {
+	DBQuery( _nextDeptCarryForwardSQL( UserSyear() ) );
+}
+
+/**
+ * SQL: in a school year with no members yet (this school), copy the year before's,
+ * mapped to that year's staff IDs (staff.ROLLOVER_ID)
+ *
+ * Also run by Roll new users (RollUsers.fnc.php) before it adds the users it
+ * rolls to their departments, so they do not stop the rest from carrying forward.
+ *
+ * @param int $syear School year.
+ *
+ * @return string SQL.
+ */
+function _nextDeptCarryForwardSQL( $syear )
+{
 	$school_id = (int) UserSchool();
-	$syear = (int) UserSyear();
+	$syear = (int) $syear;
 
-	$has = DBGetOne( "SELECT 1
-		FROM next_department_staff ds
-		JOIN next_departments d ON d.ID=ds.DEPARTMENT_ID
-		WHERE d.SCHOOL_ID='" . $school_id . "'
-		AND ds.SYEAR='" . $syear . "'
-		LIMIT 1" );
-
-	if ( $has )
-	{
-		return;
-	}
-
-	DBQuery( "INSERT INTO next_department_staff (DEPARTMENT_ID,SYEAR,STAFF_ID,LEAD)
+	return "INSERT INTO next_department_staff (DEPARTMENT_ID,SYEAR,STAFF_ID,LEAD)
 		SELECT ds.DEPARTMENT_ID,'" . $syear . "',s.STAFF_ID,ds.LEAD
 		FROM next_department_staff ds
 		JOIN next_departments d ON d.ID=ds.DEPARTMENT_ID
 		JOIN staff s ON s.ROLLOVER_ID=ds.STAFF_ID AND s.SYEAR='" . $syear . "'
 		WHERE d.SCHOOL_ID='" . $school_id . "'
 		AND ds.SYEAR='" . ( $syear - 1 ) . "'
-		ON CONFLICT DO NOTHING" );
+		AND NOT EXISTS(SELECT 1
+			FROM next_department_staff ds2
+			JOIN next_departments d2 ON d2.ID=ds2.DEPARTMENT_ID
+			WHERE d2.SCHOOL_ID='" . $school_id . "'
+			AND ds2.SYEAR='" . $syear . "')
+		ON CONFLICT DO NOTHING;";
 }
 
 /**

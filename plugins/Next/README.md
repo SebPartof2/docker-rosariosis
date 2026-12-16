@@ -97,6 +97,17 @@ where it has them:
   Teacher load rules (sections, free periods, periods in a row) are checked in
   each of the year's smallest terms (quarters, else semesters): a section
   counts in the terms its own term overlaps.
+- Roll new users (admin with Rollover rights, `includes/RollUsers.fnc.php`,
+  shown on Section Planning): once next year exists, Rollover can no longer roll
+  users alone without rolling courses again (which deletes next year's sections
+  and requests). This lists users of this year with no next-year account (not
+  linked by `ROLLOVER_ID`, no same username) and creates them as Rollover does:
+  same login, profile, permissions (`staff_exceptions`), settings
+  (`program_user_config`) and parent links, `ROLLOVER_ID` set. Optionally adds
+  them to their departments next year (after carrying the rest of the
+  departments forward first), and copies name, login, profile and school
+  changes made since Rollover to existing next-year accounts. Courses, sections,
+  requests and existing staff IDs are not touched.
 - Departments (admin; view: Users > User Info or Scheduling > Courses, edit:
   edit rights to Users > User Info): departments of the school with one level of
   sub-departments, members and leads per school year (staff IDs change at

@@ -1196,3 +1196,13 @@ table.list.qs-periods td { vertical-align: middle; }
 .msg-acc-results li:last-child { border-bottom: 0; }
 .msg-acc-table { margin-top: 8px; }
 .msg-acc-table .tag { margin-left: 8px; }
+
+/* Section Planning: roll new users (components/RollUsers.tsx) */
+.ru-notice .btn { flex: none; }
+.ru-sec + .ru-sec { margin-top: 20px; }
+.ru-sec h3 { margin: 0 0 4px; font-size: 16px; }
+.ru-sec p { margin: 0 0 8px; }
+.ru-tbl td, .ru-tbl th { padding: 8px 12px; }
+.ru-tbl tbody tr { cursor: pointer; }
+.ru-tbl tbody tr:hover td { background: #f5f5f5; }
+.ru-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; }

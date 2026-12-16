@@ -1012,6 +1012,9 @@ export const api = {
     request<SwapOptions>('GET', 'quick-swap-options', { student, cp, period, date }),
   quickSwap: (body: { studentId: number; fromCoursePeriodId: number; toCoursePeriodId: number; periodId: number; date: string }) =>
     request<{ ok: true; dropDate: string; removedOld: boolean; requestRemoved: boolean; requestAdded: boolean }>('POST', 'quick-swap', {}, body),
+  rollUsers: () => request<RollUsers>('GET', 'roll-users'),
+  rollUsersApply: (body: { staffIds: number[]; updateIds: number[]; departments: boolean }) =>
+    request<RollUsers & { rolled: number; updated: number }>('POST', 'roll-users-apply', {}, body),
   board: (period?: number, date?: string) => request<Board>('GET', 'board', { period, date }),
   boardMove: (body: { periodId: number; date: string; moves: BoardMove[] }) =>
     request<{ ok: true; moved: number }>('POST', 'board-move', {}, body),
@@ -1568,4 +1571,13 @@ export interface BoardMove {
   studentId: number;
   fromCoursePeriodId: number;
   toCoursePeriodId: number;
+}
+
+/** Users added after Rollover (no account next year), and users changed since. */
+export interface RollUsers {
+  from: number | null;
+  to: number | null;
+  canEdit: boolean;
+  missing: { staffId: number; name: string; username: string; profile: string; departments: string }[];
+  changed: { staffId: number; name: string; changes: string[] }[];
 }

@@ -37,6 +37,8 @@
  * GET  api.php?action=on-track[&grade=ID][&mp=ID]
  *
  * Admins, section planning (load plans, teacher requirements, one-off sections):
+ * GET  api.php?action=roll-users         Users of a school year not in the next one yet, and those changed since Rollover
+ * POST api.php?action=roll-users-apply   { staffIds, updateIds, departments } copy them (RollUsers.fnc.php)
  * GET  api.php?action=plans
  * POST api.php?action=plan-create       { title, notes }
  * POST api.php?action=plan-rename       { id, title, notes }
@@ -185,7 +187,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
 	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report',
 	'departments', 'department-save', 'department-delete', 'department-member',
-	'quick-swap-student', 'quick-swap-options', 'quick-swap', 'board', 'board-move' ];
+	'quick-swap-student', 'quick-swap-options', 'quick-swap', 'board', 'board-move', 'roll-users', 'roll-users-apply' ];
 
 // Actions for teachers and administrators alike.
 $both_actions = [ 'student', 'message-students', 'message-student-teachers', 'messages', 'message-thread', 'message-send', 'message-archive', 'message-star', 'message-recipients', 'message-unread', 'message-accounts', 'message-account',
@@ -464,6 +466,14 @@ switch ( $method . ' ' . $action )
 			NextApiIntParam( 'period' ),
 			NextApiDateParam( 'date' )
 		) );
+
+	case 'GET roll-users':
+	case 'POST roll-users-apply':
+
+		require_once __DIR__ . '/includes/Section.fnc.php';
+		require_once __DIR__ . '/includes/RollUsers.fnc.php';
+
+		NextApiSend( 200, $method === 'POST' ? NextRollUsersApply( NextApiJsonBody() ) : NextRollUsers() );
 
 	case 'GET board':
 	case 'POST board-move':

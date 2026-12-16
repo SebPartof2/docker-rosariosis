@@ -18,6 +18,7 @@ import {
 } from '../api';
 import { Page } from '../App';
 import { Dialog } from '../components/Dialog';
+import { RollUsersNotice } from '../components/RollUsers';
 import { CoursePicker } from '../components/CoursePicker';
 import { SubjectIcon, subjectColor } from '../components/SubjectIcon';
 import { mdy, meetingDays, schoolYear } from '../format';
@@ -93,6 +94,7 @@ export function PlansPage() {
 
   return (
     <Page title="Section Planning" area={AREA}>
+      <RollUsersNotice />
       {data.courseExpress.problems.map((p) => (
         <div key={p} className="notice warn">
           <span className="dot" /> {p} Plans can be drafted, but not loaded until this is fixed.
