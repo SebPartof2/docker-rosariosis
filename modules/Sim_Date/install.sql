@@ -21,9 +21,9 @@ CREATE TABLE IF NOT EXISTS sim_date_log (
 	created_at timestamp DEFAULT current_timestamp
 );
 
--- Give the hidden "Sim Date" program to every Administrator profile.
--- It is in no menu, so it cannot be granted from Users > User Profiles:
--- other profiles never get it.
+-- Give the "Sim Date" program (School > Sim Date) to every Administrator
+-- profile. It is an admin menu entry: Users > User Profiles lists it only on
+-- Administrator profiles, so other profiles never get it.
 
 INSERT INTO profile_exceptions (PROFILE_ID, MODNAME, CAN_USE, CAN_EDIT)
 	SELECT up.ID, 'Sim_Date/SimDate.php', 'Y', 'Y'

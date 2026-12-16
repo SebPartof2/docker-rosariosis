@@ -24,7 +24,7 @@ in-world calendar that moves only when an admin moves it.
 
 ### The control page
 
-Open it by URL. It is in no menu:
+Open it from **School > Sim Date** (the last section of the School menu), or by URL:
 
 ```
 https://<your-host>/Modules.php?modname=Sim_Date/SimDate.php
@@ -54,9 +54,10 @@ The last 50 are listed on the page; all of them are in the `sim_date_log` table.
 Only users with an Administrator profile. Modules.php checks the program is
 allowed for the user's profile (`profile_exceptions`) before loading it, and
 logs anyone else as a hacking attempt; the page also checks the user is an
-admin who can edit. Because the page is in no menu, it never appears in
-**Users > User Profiles**, so nobody can grant it to another profile by
-accident.
+admin who can edit. The menu shows it only to admins allowed to use and edit
+it. It is an admin menu entry, so in **Users > User Profiles** it can be
+granted or taken away only on Administrator profiles; teacher, parent and
+student profiles never list it.
 
 Admins whose permissions are set per user (no profile, `staff_exceptions`)
 don't get it. To give it to one, insert a `staff_exceptions` row for
