@@ -26,6 +26,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* No text inflation on rotate; no double-tap zoom (pinch-zoom still works). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+* { touch-action: manipulation; }
 body {
   font-family: Roboto, Arial, sans-serif;
   font-size: 14px;
