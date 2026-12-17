@@ -112,6 +112,11 @@ where it has them:
   edit rights to Users > User Info): departments of the school with one level of
   sub-departments, members and leads per school year (staff IDs change at
   Rollover; an empty year is filled from last year's through `ROLLOVER_ID`).
+  **Copy from last year** adds last year's members missing this year (matched
+  by `ROLLOVER_ID`, else the same username, to an admin or teacher of the school),
+  with their leads, even when the year already has members; it also clears
+  members whose account is no longer in the year (accounts remade by Rollover).
+  Members already in are left as they are.
   Tables `next_departments` and `next_department_staff` (`departments.sql`) are
   created on first use. Teacher lists of Section Planning and the Master
   Schedule carry each teacher's `departments`, shown next to their name. The

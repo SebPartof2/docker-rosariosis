@@ -502,6 +502,21 @@ export interface DepartmentsPage {
   canEdit: boolean;
 }
 
+/** Departments > Copy from last year: what it would do. */
+export interface DeptCopy {
+  from: number;
+  to: number;
+  canEdit: boolean;
+  /** Last year's members missing this year, mapped to this year's account. */
+  add: { departmentId: number; department: string; staffId: number; name: string; lead: boolean }[];
+  /** Last year's members with no account this year (not rolled). */
+  noAccount: { name: string; username: string; department: string }[];
+  /** Already in their department this year. */
+  already: number;
+  /** Members this year whose account is gone (accounts remade by Rollover); cleared. */
+  orphaned: number;
+}
+
 export interface MsSection {
   coursePeriodId: number;
   courseId: number;
@@ -1062,6 +1077,8 @@ export const api = {
   departmentDelete: (id: number) => request<DepartmentsPage>('POST', 'department-delete', {}, { id }),
   departmentMember: (body: { departmentId: number; staffId: number; member: boolean; lead: boolean }) =>
     request<DepartmentsPage>('POST', 'department-member', {}, body),
+  departmentCopy: () => request<DeptCopy>('GET', 'department-copy'),
+  departmentCopyApply: () => request<{ added: number; removed: number; page: DepartmentsPage }>('POST', 'department-copy-apply', {}, {}),
   sectionOptions: () => request<SectionOptions>('GET', 'section-options'),
   sectionCreate: (body: { courseId: number; termId: number; periodId: number; teacherId: number }) =>
     request<{ coursePeriodId: number; title: string }>('POST', 'section-create', {}, body),

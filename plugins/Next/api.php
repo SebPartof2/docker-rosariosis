@@ -96,6 +96,8 @@
  * POST api.php?action=department-save   { id?, parentId?, title }   Create or rename
  * POST api.php?action=department-delete { id }
  * POST api.php?action=department-member { departmentId, staffId, member, lead }
+ * GET  api.php?action=department-copy   Copy from last year: who would be added
+ * POST api.php?action=department-copy-apply   Add them, clear members with no account this year
  *
  * Until the first login step is done (session.firstLogin), every action but
  * session and first-login answers 403 first_login_required.
@@ -186,7 +188,7 @@ $admin_actions = [ 'master-schedule', 'master-section', 'students', 'student-pro
 	'plans', 'plan-create', 'plan-rename', 'plan-delete', 'plan', 'plan-lock', 'plan-heartbeat', 'plan-unlock', 'plan-sections',
 	'plan-preview', 'plan-load', 'teacher-rules', 'section-options', 'section-create',
 	'grad-setup', 'grad-lists', 'grad-courses', 'grad-plan', 'grad-plan-delete', 'grad-students', 'grad-assign', 'grad-audit', 'grad-report',
-	'departments', 'department-save', 'department-delete', 'department-member',
+	'departments', 'department-save', 'department-delete', 'department-member', 'department-copy', 'department-copy-apply',
 	'quick-swap-student', 'quick-swap-options', 'quick-swap', 'board', 'board-move', 'roll-users', 'roll-users-apply' ];
 
 // Actions for teachers and administrators alike.
@@ -617,6 +619,8 @@ switch ( $method . ' ' . $action )
 	case 'POST department-save':
 	case 'POST department-delete':
 	case 'POST department-member':
+	case 'GET department-copy':
+	case 'POST department-copy-apply':
 
 		require_once __DIR__ . '/includes/Section.fnc.php';
 
@@ -626,6 +630,8 @@ switch ( $method . ' ' . $action )
 			case 'POST department-save': NextApiSend( 200, NextDepartmentSave( NextApiJsonBody() ) );
 			case 'POST department-delete': NextApiSend( 200, NextDepartmentDelete( NextApiJsonBody() ) );
 			case 'POST department-member': NextApiSend( 200, NextDepartmentMember( NextApiJsonBody() ) );
+			case 'GET department-copy': NextApiSend( 200, NextDeptCopyPreview() );
+			case 'POST department-copy-apply': NextApiSend( 200, NextDeptCopyApply() );
 		}
 
 	case 'GET grad-setup':

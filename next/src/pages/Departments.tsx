@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { api, type Department, type DepartmentsPage as DeptData } from '../api';
+import { api, type DeptCopy, type Department, type DepartmentsPage as DeptData } from '../api';
 import { Page } from '../App';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../icons';
+import { schoolYear } from '../format';
 
 type Staff = DeptData['staff'][number];
 
@@ -18,6 +19,8 @@ export function DepartmentsPage() {
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState<{ id?: number; parentId?: number | null; title: string } | null>(null);
   const [deleting, setDeleting] = useState<Department | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [done, setDone] = useState('');
 
   useEffect(() => {
     api
@@ -136,15 +139,25 @@ export function DepartmentsPage() {
       <div className="panel pad dp-intro">
         <p className="muted">
           Departments and sub-departments of the school, with their leads. Section Planning and the Master Schedule show each teacher&rsquo;s departments next to
-          their name. Members are for this school year: a new year starts with last year&rsquo;s.
+          their name. Members are for this school year: a new year starts with last year&rsquo;s, and Copy from last year adds anyone missing.
         </p>
         {data.canEdit && (
-          <button type="button" className="btn primary" onClick={() => setNaming({ title: '' })}>
-            New department
-          </button>
+          <div className="dp-btns">
+            <button type="button" className="btn" onClick={() => setCopying(true)}>
+              Copy from last year
+            </button>
+            <button type="button" className="btn primary" onClick={() => setNaming({ title: '' })}>
+              New department
+            </button>
+          </div>
         )}
       </div>
       {error && <p className="ferr">{error}</p>}
+      {done && (
+        <div className="notice ok" role="status" style={{ marginTop: 12 }}>
+          <Icon name="check" size={20} /> {done}
+        </div>
+      )}
 
       {top.length === 0 ? (
         <div className="panel empty" style={{ marginTop: 12 }}>
@@ -169,6 +182,16 @@ export function DepartmentsPage() {
           onSave={async (t) => {
             setData(await api.departmentSave({ ...naming, title: t }));
             setNaming(null);
+          }}
+        />
+      )}
+      {copying && (
+        <CopyDialog
+          onClose={() => setCopying(false)}
+          onDone={(page, message) => {
+            setData(page);
+            setCopying(false);
+            setDone(message);
           }}
         />
       )}
@@ -258,6 +281,141 @@ function NameDialog({
           <input id="dpn" className="input" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={parent ? 'Football' : 'Athletics'} />
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Copy from last year: last year's members missing this year (matched to this
+ * year's account by Rollover's link, else by username), with their leads.
+ * Also clears members whose account is no longer in this year.
+ */
+function CopyDialog({ onClose, onDone }: { onClose: () => void; onDone: (page: DeptData, message: string) => void }) {
+  const [data, setData] = useState<DeptCopy | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .departmentCopy()
+      .then(setData)
+      .catch(() => setError('Could not load last year\u2019s members.'));
+  }, []);
+
+  const from = data ? schoolYear(data.from) : '';
+  const nothing = !!data && !data.add.length && !data.orphaned;
+
+  async function apply() {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.departmentCopyApply();
+      onDone(
+        r.page,
+        [
+          `${r.added} ${r.added === 1 ? 'person' : 'people'} added from ${from}.`,
+          r.removed > 0 && `${r.removed} leftover ${r.removed === 1 ? 'entry' : 'entries'} cleared.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+    } catch {
+      setError('Nothing was changed. Try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={data ? `Copy members from ${from}` : 'Copy from last year'}
+      onClose={onClose}
+      width={680}
+      footer={
+        <>
+          <span className="grow muted">{data && 'Members already in stay as they are.'}</span>
+          <button type="button" className="btn" onClick={onClose}>
+            {nothing ? 'Close' : 'Cancel'}
+          </button>
+          {data && !nothing && data.canEdit && (
+            <button type="button" className="btn primary" disabled={busy} onClick={apply}>
+              {busy ? 'Saving…' : `Add ${data.add.length} ${data.add.length === 1 ? 'person' : 'people'}`}
+            </button>
+          )}
+        </>
+      }
+    >
+      {error && <div className="notice err">{error}</div>}
+      {!data && !error && <p className="muted">Loading…</p>}
+      {data && (
+        <>
+          {nothing && (
+            <p>
+              {data.already > 0
+                ? `Everyone from ${from} who has an account this year is already in their departments.`
+                : `No department members in ${from} to copy.`}
+            </p>
+          )}
+          {data.add.length > 0 && (
+            <section className="ru-sec">
+              <h3>
+                To add <span className="muted">· {data.add.length}</span>
+              </h3>
+              <table className="list ru-tbl dp-copy">
+                <thead>
+                  <tr>
+                    <th>Department</th>
+                    <th>Person</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.add.map((m) => (
+                    <tr key={`${m.departmentId}-${m.staffId}`}>
+                      <td>{m.department}</td>
+                      <td>
+                        <b>{m.name}</b>
+                      </td>
+                      <td>{m.lead && <span className="dp-lead">Lead</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {data.already > 0 && <p className="muted dp-copy-note">{data.already} already in their departments this year.</p>}
+            </section>
+          )}
+          {data.orphaned > 0 && (
+            <section className="ru-sec">
+              <h3>Leftover entries</h3>
+              <p className="muted">
+                {data.orphaned} {data.orphaned === 1 ? 'member entry points' : 'member entries point'} to an account no longer in this year (Rollover remade the
+                year&rsquo;s accounts). {data.orphaned === 1 ? 'It is' : 'They are'} cleared.
+              </p>
+            </section>
+          )}
+          {data.noAccount.length > 0 && (
+            <section className="ru-sec">
+              <h3>
+                Skipped: no account this year <span className="muted">· {data.noAccount.length}</span>
+              </h3>
+              <p className="muted">
+                No admin or teacher account at this school this year: not rolled yet, or their profile or school changed. Roll new users from the notice
+                on Section Planning, then copy again.
+              </p>
+              <table className="list ru-tbl dp-copy">
+                <tbody>
+                  {data.noAccount.map((m, i) => (
+                    <tr key={i}>
+                      <td>{m.department}</td>
+                      <td>{m.name}</td>
+                      <td className="mono">{m.username}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </>
+      )}
     </Dialog>
   );
 }

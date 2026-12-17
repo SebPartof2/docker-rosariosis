@@ -907,6 +907,9 @@ table.ms.pl-grid.pl-free.pl-depts { width: max(100%, calc(250px + var(--cols) * 
 /* ---------- Departments ---------- */
 .dp-intro { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
 .dp-intro p { margin: 0; max-width: 760px; }
+.dp-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.dp-copy tbody tr { cursor: default; }
+.dp-copy-note { margin-top: 6px !important; }
 .dp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; align-items: start; }
 .dp-dept { padding: 14px 16px; }
 .dp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

@@ -378,3 +378,149 @@ function NextAddDepartments( $staff )
 
 	return $staff;
 }
+
+/**
+ * Copy from last year: last year's members of this school's departments, each
+ * mapped to this year's account (Rollover's ROLLOVER_ID link first, else the
+ * same username): an admin or teacher of the school, as the Departments page lists
+ *
+ * @return array DB rows: DEPARTMENT_ID, LEAD, OLD_ID, NAME, USERNAME,
+ *               DEPARTMENT, PARENT_TITLE, NEW_ID (empty: no account this year), HAS (already in).
+ */
+function _nextDeptCopyRows()
+{
+	$school_id = (int) UserSchool();
+	$syear = (int) UserSyear();
+
+	return DBGet( "SELECT ds.DEPARTMENT_ID,ds.LEAD,s0.STAFF_ID AS OLD_ID,
+		CONCAT(s0.LAST_NAME,', ',s0.FIRST_NAME) AS NAME,s0.USERNAME,
+		d.TITLE AS DEPARTMENT,p.TITLE AS PARENT_TITLE,
+		n.STAFF_ID AS NEW_ID,
+		CASE WHEN EXISTS(SELECT 1
+			FROM next_department_staff x
+			WHERE x.DEPARTMENT_ID=ds.DEPARTMENT_ID
+			AND x.SYEAR='" . $syear . "'
+			AND x.STAFF_ID=n.STAFF_ID) THEN 'Y' ELSE NULL END AS HAS
+		FROM next_department_staff ds
+		JOIN next_departments d ON d.ID=ds.DEPARTMENT_ID
+		LEFT JOIN next_departments p ON p.ID=d.PARENT_ID
+		JOIN staff s0 ON s0.STAFF_ID=ds.STAFF_ID AND s0.SYEAR=ds.SYEAR
+		LEFT JOIN LATERAL (SELECT s1.STAFF_ID
+			FROM staff s1
+			WHERE s1.SYEAR='" . $syear . "'
+			AND s1.PROFILE IN ('admin','teacher')
+			AND (s1.SCHOOLS IS NULL OR s1.SCHOOLS='' OR position('," . $school_id . ",' IN s1.SCHOOLS)>0)
+			AND (s1.ROLLOVER_ID=s0.STAFF_ID
+				OR (COALESCE(s0.USERNAME,'')<>'' AND s1.USERNAME=s0.USERNAME))
+			ORDER BY (s1.ROLLOVER_ID=s0.STAFF_ID) DESC NULLS LAST,s1.STAFF_ID
+			LIMIT 1) n ON TRUE
+		WHERE d.SCHOOL_ID='" . $school_id . "'
+		AND ds.SYEAR='" . ( $syear - 1 ) . "'
+		ORDER BY LOWER(COALESCE(p.TITLE,d.TITLE)),d.PARENT_ID IS NOT NULL,LOWER(d.TITLE),ds.LEAD DESC,s0.LAST_NAME,s0.FIRST_NAME" );
+}
+
+/**
+ * SQL WHERE: this school's members this year whose account is not in this year
+ * (left over when Rollover deleted and remade the year's accounts)
+ *
+ * @return string SQL.
+ */
+function _nextDeptOrphansWhere()
+{
+	return "SYEAR='" . UserSyear() . "'
+		AND DEPARTMENT_ID IN (SELECT ID FROM next_departments WHERE SCHOOL_ID='" . UserSchool() . "')
+		AND NOT EXISTS(SELECT 1
+			FROM staff s
+			WHERE s.STAFF_ID=next_department_staff.STAFF_ID
+			AND s.SYEAR='" . UserSyear() . "')";
+}
+
+/**
+ * Copy from last year: what it would do
+ *
+ * @return array { from, to, canEdit, add: [ { departmentId, department, staffId, name, lead } ],
+ *               noAccount: [ { name, username, department } ], already, orphaned }
+ */
+function NextDeptCopyPreview()
+{
+	NextDeptAllowed();
+
+	$can = _nextDeptCan();
+
+	$add = $no_account = [];
+	$already = 0;
+
+	foreach ( (array) _nextDeptCopyRows() as $row )
+	{
+		if ( $row['PARENT_TITLE'] )
+		{
+			$row['DEPARTMENT'] = $row['PARENT_TITLE'] . ' › ' . $row['DEPARTMENT'];
+		}
+
+		if ( ! $row['NEW_ID'] )
+		{
+			$no_account[] = [
+				'name' => $row['NAME'],
+				'username' => (string) $row['USERNAME'],
+				'department' => $row['DEPARTMENT'],
+			];
+
+			continue;
+		}
+
+		if ( $row['HAS'] )
+		{
+			$already++;
+
+			continue;
+		}
+
+		$add[] = [
+			'departmentId' => (int) $row['DEPARTMENT_ID'],
+			'department' => $row['DEPARTMENT'],
+			'staffId' => (int) $row['NEW_ID'],
+			'name' => $row['NAME'],
+			'lead' => $row['LEAD'] === 't' || $row['LEAD'] === true || $row['LEAD'] === '1',
+		];
+	}
+
+	return [
+		'from' => UserSyear() - 1,
+		'to' => (int) UserSyear(),
+		'canEdit' => $can['edit'],
+		'add' => $add,
+		'noAccount' => $no_account,
+		'already' => $already,
+		'orphaned' => (int) DBGetOne( "SELECT COUNT(*) FROM next_department_staff WHERE " . _nextDeptOrphansWhere() ),
+	];
+}
+
+/**
+ * Copy from last year: add everyone missing (with their lead), and clear members
+ * whose account is not in this year. Members already in stay as they are.
+ *
+ * @return array { added, removed, page: Departments page }
+ */
+function NextDeptCopyApply()
+{
+	NextDeptAllowed( true );
+
+	$preview = NextDeptCopyPreview();
+
+	$sql = "DELETE FROM next_department_staff WHERE " . _nextDeptOrphansWhere() . ";";
+
+	foreach ( $preview['add'] as $member )
+	{
+		$sql .= "INSERT INTO next_department_staff (DEPARTMENT_ID,SYEAR,STAFF_ID,LEAD)
+			VALUES ('" . $member['departmentId'] . "','" . UserSyear() . "','" . $member['staffId'] . "'," . ( $member['lead'] ? 'true' : 'false' ) . ")
+			ON CONFLICT DO NOTHING;";
+	}
+
+	DBQuery( $sql );
+
+	return [
+		'added' => count( $preview['add'] ),
+		'removed' => $preview['orphaned'],
+		'page' => NextDepartmentsPage(),
+	];
+}
