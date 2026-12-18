@@ -27,6 +27,31 @@ class NextApiError extends Exception
 }
 
 /**
+ * Start a save's transaction, unless a batch already holds one
+ *
+ * A batch (Teacher MCP save_sections) sets $next_api_batch_trans and runs
+ * several saves in its own transaction: theirs must not commit it early.
+ */
+function NextTransStart()
+{
+	if ( empty( $GLOBALS['next_api_batch_trans'] ) )
+	{
+		db_trans_start();
+	}
+}
+
+/**
+ * Commit a save's transaction, unless a batch holds it
+ */
+function NextTransCommit()
+{
+	if ( empty( $GLOBALS['next_api_batch_trans'] ) )
+	{
+		db_trans_commit();
+	}
+}
+
+/**
  * Send a JSON response and exit
  *
  * When $next_api_throw is set, an error (status 400 and up) is thrown as a

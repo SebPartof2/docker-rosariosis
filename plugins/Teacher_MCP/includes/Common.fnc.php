@@ -82,6 +82,53 @@ function TeacherMcpBootPrepare( $with_cookie )
 }
 
 /**
+ * Wait for one of the slots for calls working at once (TEACHER_MCP_MAX_CONCURRENT, default 4)
+ *
+ * File locks, released when the request ends. Waits up to 30 seconds.
+ *
+ * @return resource|false Lock (keep it until the request ends), false when still busy.
+ */
+function TeacherMcpSlot()
+{
+	$max = (int) getenv( 'TEACHER_MCP_MAX_CONCURRENT' );
+
+	if ( $max < 1 )
+	{
+		$max = 4;
+	}
+
+	$dir = sys_get_temp_dir();
+
+	$deadline = microtime( true ) + 30;
+
+	do
+	{
+		for ( $i = 0; $i < $max; $i++ )
+		{
+			$lock = @fopen( $dir . '/teacher-mcp-slot-' . $i . '.lock', 'c' );
+
+			if ( ! $lock )
+			{
+				// No temporary folder: no limit.
+				return true;
+			}
+
+			if ( flock( $lock, LOCK_EX | LOCK_NB ) )
+			{
+				return $lock;
+			}
+
+			fclose( $lock );
+		}
+
+		usleep( mt_rand( 50000, 120000 ) );
+	}
+	while ( microtime( true ) < $deadline );
+
+	return false;
+}
+
+/**
  * After Warehouse.php: did RosarioSIS boot without printing anything?
  *
  * @return bool False on a database error.
@@ -184,6 +231,12 @@ function TeacherMcpInstall()
 		DBQuery( file_get_contents( __DIR__ . '/../install.sql' ) );
 
 		return;
+	}
+
+	if ( ! DBGetOne( "SELECT 1 WHERE to_regclass('teacher_mcp_requests') IS NOT NULL" ) )
+	{
+		// Added in 1.6: request_id (safe retries). Every statement of install.sql can run again.
+		DBQuery( file_get_contents( __DIR__ . '/../install.sql' ) );
 	}
 
 	// Added in 1.1 and 1.2: administrators' permissions (course requests, student profiles and grades, office absences);

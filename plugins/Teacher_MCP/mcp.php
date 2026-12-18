@@ -12,7 +12,7 @@
  * @package Teacher MCP plugin
  */
 
-define( 'TEACHER_MCP_VERSION', '1.5' );
+define( 'TEACHER_MCP_VERSION', '1.6' );
 
 ini_set( 'display_errors', '0' );
 
@@ -26,6 +26,7 @@ require_once __DIR__ . '/includes/Departments.fnc.php';
 require_once __DIR__ . '/includes/Messages.fnc.php';
 require_once __DIR__ . '/includes/StudentMessages.fnc.php';
 require_once __DIR__ . '/includes/Interventions.fnc.php';
+require_once __DIR__ . '/includes/Bulk.fnc.php';
 
 /**
  * Send a JSON response and exit
@@ -169,6 +170,14 @@ if ( ! $token )
 }
 
 $raw = file_get_contents( 'php://input', false, null, 0, 1048576 );
+
+// At most a few calls work in RosarioSIS at once; the others wait their turn (a burst cannot overload the server).
+$teacher_mcp_slot = TeacherMcpSlot();
+
+if ( ! $teacher_mcp_slot )
+{
+	TeacherMcpSend( 503, TeacherMcpRpcError( null, -32000, 'The server is busy. Retry in a few seconds.' ), [ 'Retry-After: 5' ] );
+}
 
 TeacherMcpBootPrepare( false );
 

@@ -182,6 +182,17 @@ function TeacherMcpInitialize( $params, $connector )
 			'only when the user asks. Confirm recipients and text with the user before sending, and report what you sent.';
 	}
 
+	if ( $teachers && count( $teachers ) > 1 )
+	{
+		$requests .= ' Many teachers at once (one call instead of one per section or teacher): get_day_status (every section of a date: ' .
+			'attendance taken, absences, office codes, assignments due and graded)' .
+			( $connector['CAN_ATTENDANCE'] === 'Y' || $connector['CAN_GRADES'] === 'Y' ? ', save_sections (attendance and grades of many sections, ' .
+				'each as its teacher, all or nothing; attendance as default_code_id plus exceptions, grades as scores by student ID)' : '' ) .
+			( isset( $connector['CAN_MESSAGES'] ) && $connector['CAN_MESSAGES'] === 'Y' ? ', list_unread_all and mark_messages_read' : '' ) .
+			' and list_intervention_updates (log entries since a time). Write tools take an optional request_id: ' .
+			'retrying with the same request_id returns the first call\'s result instead of saving twice.';
+	}
+
 	if ( $teachers )
 	{
 		$requests .= ' Student interventions (Next > Interventions), as the teacher (teacher_id), only those whose team the teacher is on: ' .
@@ -239,6 +250,15 @@ function TeacherMcpToolsList( $connector )
 			{
 				array_unshift( $required, 'teacher_id' );
 			}
+		}
+
+		if ( ! empty( $tool['write'] ) )
+		{
+			$properties['request_id'] = [
+				'type' => 'string',
+				'description' => 'Optional: your own unique ID for this call (e.g. a UUID), up to 100 characters. ' .
+					'Retrying with the same request_id returns the first call\'s result instead of saving again.',
+			];
 		}
 
 		$list[] = [
@@ -409,7 +429,7 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	{
 		$all = TeacherMcpTools();
 
-		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests', 'messages' => 'read or send messages', 'interventions' => 'write in interventions' ];
+		$what = [ 'attendance' => 'take attendance', 'grades' => 'change grades', 'requests' => 'edit course requests', 'messages' => 'read or send messages', 'interventions' => 'write in interventions', 'sections' => 'take attendance or change grades' ];
 
 		return isset( $all[ $name ] ) ?
 			TeacherMcpRpcResult( $id, [
@@ -432,6 +452,25 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	if ( ! is_array( $args ) )
 	{
 		return TeacherMcpRpcError( $id, -32602, 'Tool arguments must be an object.' );
+	}
+
+	$request_id = isset( $args['request_id'] ) && is_scalar( $args['request_id'] ) ? mb_substr( trim( (string) $args['request_id'] ), 0, 100 ) : '';
+
+	unset( $args['request_id'] );
+
+	if ( $request_id !== '' && ! empty( $tool['write'] ) )
+	{
+		// Safe retries: a request_id already used answers with its first result.
+		$earlier = TeacherMcpRequestBegin( $connector, $name, $request_id );
+
+		if ( $earlier !== null )
+		{
+			return TeacherMcpRpcResult( $id, $earlier );
+		}
+	}
+	else
+	{
+		$request_id = '';
 	}
 
 	$next_api_throw = true;
@@ -488,8 +527,111 @@ function TeacherMcpToolsCall( $id, $params, $connector )
 	// Student message accounts: back to the connector's own identity.
 	$GLOBALS['next_msg_student'] = 0;
 
+	if ( $request_id !== '' )
+	{
+		TeacherMcpRequestEnd( $connector, $request_id, $is_error, $text );
+	}
+
 	return TeacherMcpRpcResult( $id, [
 		'content' => [ [ 'type' => 'text', 'text' => $text ] ],
 		'isError' => $is_error,
 	] );
+}
+
+/**
+ * A write with a request_id: first time, or a retry?
+ *
+ * @param array  $connector  Connector.
+ * @param string $tool       Tool name.
+ * @param string $request_id Claude's request ID.
+ *
+ * @return array|null Tool result to answer with (retry), or null: run the tool.
+ */
+function TeacherMcpRequestBegin( $connector, $tool, $request_id )
+{
+	$connector_id = (int) $connector['ID'];
+
+	if ( mt_rand( 1, 50 ) === 1 )
+	{
+		DBQuery( "DELETE FROM teacher_mcp_requests WHERE CREATED_AT<CURRENT_TIMESTAMP - INTERVAL '7 days'" );
+	}
+
+	$insert_sql = "INSERT INTO teacher_mcp_requests (CONNECTOR_ID,REQUEST_ID,TOOL,STATUS)
+		VALUES ('" . $connector_id . "','" . DBEscapeString( $request_id ) . "','" . DBEscapeString( $tool ) . "','running')
+		ON CONFLICT DO NOTHING
+		RETURNING 1";
+
+	if ( DBGetOne( $insert_sql ) )
+	{
+		return null;
+	}
+
+	$row = DBGet( "SELECT TOOL,STATUS,RESULT,
+		EXTRACT(EPOCH FROM CURRENT_TIMESTAMP-CREATED_AT) AS AGE
+		FROM teacher_mcp_requests
+		WHERE CONNECTOR_ID='" . $connector_id . "'
+		AND REQUEST_ID='" . DBEscapeString( $request_id ) . "'" );
+
+	$row = $row ? $row[1] : null;
+
+	$error = function( $text )
+	{
+		return [ 'content' => [ [ 'type' => 'text', 'text' => $text ] ], 'isError' => true ];
+	};
+
+	if ( ! $row )
+	{
+		return $error( 'Could not check request_id. Retry.' );
+	}
+
+	if ( $row['TOOL'] !== $tool )
+	{
+		return $error( 'This request_id was already used for ' . $row['TOOL'] . '. Use a new request_id for a new call.' );
+	}
+
+	if ( $row['STATUS'] === 'done' )
+	{
+		$result = json_decode( (string) $row['RESULT'], true );
+
+		return [
+			'content' => [ [ 'type' => 'text', 'text' => json_encode( [
+				'duplicate_request_id' => true,
+				'note' => 'Already done by an earlier call with this request_id: nothing was saved again. This is that call\'s result.',
+				'result' => $result === null ? $row['RESULT'] : $result,
+			], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE ) ] ],
+			'isError' => false,
+		];
+	}
+
+	if ( (float) $row['AGE'] < 300 )
+	{
+		return $error( 'A call with this request_id is still running. Wait a few seconds, then retry with the same request_id to get its result.' );
+	}
+
+	// Started over 5 minutes ago and never finished: it stopped (a failed save_sections saves nothing). Run again.
+	DBQuery( "UPDATE teacher_mcp_requests
+		SET CREATED_AT=CURRENT_TIMESTAMP
+		WHERE CONNECTOR_ID='" . $connector_id . "'
+		AND REQUEST_ID='" . DBEscapeString( $request_id ) . "'" );
+
+	return null;
+}
+
+/**
+ * A write with a request_id is over: keep its result, or forget it after an error (nothing saved,
+ * the same request_id may run again)
+ *
+ * @param array  $connector  Connector.
+ * @param string $request_id Claude's request ID.
+ * @param bool   $is_error   The tool failed.
+ * @param string $text       The tool's result text.
+ */
+function TeacherMcpRequestEnd( $connector, $request_id, $is_error, $text )
+{
+	$where = " WHERE CONNECTOR_ID='" . (int) $connector['ID'] . "'
+		AND REQUEST_ID='" . DBEscapeString( $request_id ) . "'";
+
+	DBQuery( $is_error ?
+		"DELETE FROM teacher_mcp_requests" . $where :
+		"UPDATE teacher_mcp_requests SET STATUS='done',RESULT='" . DBEscapeString( $text ) . "'" . $where );
 }

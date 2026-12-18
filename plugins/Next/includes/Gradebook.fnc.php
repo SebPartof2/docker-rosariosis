@@ -217,11 +217,12 @@ function NextGradebook( $course_period_id, $mp_id = 0 )
  * Body: { coursePeriodId, markingPeriodId?, grades: [ { studentId, assignmentId, points, comment? } ] }
  * points: "" clears, "*" excused, "85%", a letter grade, or points.
  *
- * @param array $body Request body.
+ * @param array $body  Request body.
+ * @param bool  $fresh Return the fresh payload (false: null, for batches).
  *
- * @return array Fresh gradebook payload.
+ * @return array|null Fresh gradebook payload.
  */
-function NextGradebookSave( $body )
+function NextGradebookSave( $body, $fresh = true )
 {
 	$course_period_id = (int) issetVal( $body['coursePeriodId'] );
 
@@ -316,7 +317,7 @@ function NextGradebookSave( $body )
 
 	$saved = false;
 
-	db_trans_start();
+	NextTransStart();
 
 	foreach ( $clean as list( $student_id, $assignment_id, $columns ) )
 	{
@@ -350,7 +351,7 @@ function NextGradebookSave( $body )
 		}
 	}
 
-	db_trans_commit();
+	NextTransCommit();
 
 	$config = ProgramUserConfig( 'Gradebook' );
 
@@ -360,7 +361,7 @@ function NextGradebookSave( $body )
 		FinalGradesAllMPSave( UserCoursePeriod(), $mp_id );
 	}
 
-	return NextGradebook( $course_period_id, $mp_id );
+	return $fresh ? NextGradebook( $course_period_id, $mp_id ) : null;
 }
 
 /**

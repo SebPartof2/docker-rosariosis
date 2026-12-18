@@ -22,7 +22,7 @@ class TeacherMcpToolError extends Exception
 /**
  * Tool definitions
  *
- * write: null (read), 'attendance', 'grades', 'requests' or 'messages' (connector permission needed),
+ * write: null (read), 'attendance', 'grades', 'sections' (attendance or grades), 'requests' or 'messages' (connector permission needed),
  * or 'interventions' (any connector: the intervention's team is the check).
  * messages: true for the message tools (connector CAN_MESSAGES, reading too).
  * teacher: false when the tool needs no teacher.
@@ -117,13 +117,21 @@ function TeacherMcpTools()
 		],
 		'take_attendance' => [
 			'title' => 'Take attendance',
-			'description' => 'Save attendance for a section on a date. Send every student of the roster to mark attendance as taken. Codes set by the office are kept. Use code IDs from get_attendance.',
+			'description' => 'Save attendance for a section on a date; attendance is then taken. Either default_code_id (everyone, e.g. Present) with exceptions ' .
+				'(the others, by student ID), or entries (one per student). Without default_code_id or entries, every student keeps the code already entered, ' .
+				'else gets the office\'s or the school\'s default code. Codes set by the office are kept. Code IDs from get_attendance. ' .
+				'Replies with a short summary (codes counted, absent students, office overrides); return "full" for the whole roster. ' .
+				'For many sections at once, use save_sections.',
 			'write' => 'attendance',
 			'properties' => [
 				'course_period_id' => $cp,
 				'date' => $date,
 				'period_id' => [ 'type' => 'integer', 'description' => 'Period, when the section meets in several periods that day.' ],
 				'category_id' => [ 'type' => 'integer', 'description' => 'Attendance category (0 or omit: regular attendance).' ],
+				'default_code_id' => [ 'type' => 'integer', 'description' => 'Code for every student not in exceptions.' ],
+				'exceptions' => [ 'type' => 'object', 'additionalProperties' => [ 'type' => 'integer' ], 'description' => 'Code IDs by student ID: {"10073": 1}.' ],
+				'comments' => [ 'type' => 'object', 'additionalProperties' => [ 'type' => 'string' ], 'description' => 'Comments by student ID (up to 100 characters).' ],
+				'return' => [ 'type' => 'string', 'enum' => [ 'summary', 'full' ], 'description' => 'summary (default) or full (the whole roster, as get_attendance).' ],
 				'entries' => [
 					'type' => 'array',
 					'minItems' => 1,
@@ -139,7 +147,7 @@ function TeacherMcpTools()
 					],
 				],
 			],
-			'required' => [ 'course_period_id', 'entries' ],
+			'required' => [ 'course_period_id' ],
 			'callback' => 'TeacherMcpToolTakeAttendance',
 		],
 		'get_gradebook' => [
@@ -174,11 +182,16 @@ function TeacherMcpTools()
 		],
 		'enter_grades' => [
 			'title' => 'Enter grades',
-			'description' => 'Save assignment grades. points: a number of points, "*" (excused), a percent like "85%", a letter grade, or "" to clear. Leave points out to change only the comment.',
+			'description' => 'Save assignment grades: assignment_id with scores (and comments) by student ID, and/or grades (one entry per student and assignment). ' .
+				'points: a number of points, "*" (excused), a percent like "85%", a letter grade, or "" to clear. Leave points out to change only the comment. ' .
+				'For many sections at once, use save_sections.',
 			'write' => 'grades',
 			'properties' => [
 				'course_period_id' => $cp,
 				'marking_period_id' => $mp,
+				'assignment_id' => [ 'type' => 'integer', 'description' => 'Assignment of scores and comments.' ],
+				'scores' => [ 'type' => 'object', 'additionalProperties' => [ 'type' => [ 'string', 'number' ] ], 'description' => 'Points by student ID: {"10066": 8}.' ],
+				'comments' => [ 'type' => 'object', 'additionalProperties' => [ 'type' => 'string' ], 'description' => 'Comments by student ID.' ],
 				'grades' => [
 					'type' => 'array',
 					'minItems' => 1,
@@ -195,7 +208,7 @@ function TeacherMcpTools()
 					],
 				],
 			],
-			'required' => [ 'course_period_id', 'grades' ],
+			'required' => [ 'course_period_id' ],
 			'callback' => 'TeacherMcpToolEnterGrades',
 		],
 		'save_assignment' => [
@@ -349,7 +362,7 @@ function TeacherMcpTools()
 			'required' => [ 'course_period_id', 'grades' ],
 			'callback' => 'TeacherMcpToolPostFinalGrades',
 		],
-	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools() + TeacherMcpInterventionTools() + TeacherMcpStudentMessageTools();
+	] + TeacherMcpRequestTools() + TeacherMcpStudentTools() + TeacherMcpOfficeAttendanceTools() + TeacherMcpDepartmentTools() + TeacherMcpMessageTools() + TeacherMcpInterventionTools() + TeacherMcpStudentMessageTools() + TeacherMcpBulkTools();
 }
 
 /**
@@ -397,6 +410,8 @@ function TeacherMcpConnectorTools( $connector )
 			|| $tool['write'] === 'requests'
 			|| ( $tool['write'] === 'grades' && $connector['CAN_GRADES'] === 'Y' )
 			|| ( $tool['write'] === 'attendance' && $connector['CAN_ATTENDANCE'] === 'Y' )
+			// save_sections: attendance and/or grades, checked again for each section.
+			|| ( $tool['write'] === 'sections' && ( $connector['CAN_ATTENDANCE'] === 'Y' || $connector['CAN_GRADES'] === 'Y' ) )
 			|| $tool['write'] === 'messages'
 			// Interventions: the student's team is the check.
 			|| $tool['write'] === 'interventions';
@@ -616,30 +631,17 @@ function TeacherMcpToolRoster( $args )
  */
 function TeacherMcpToolTakeAttendance( $args )
 {
-	$entries = [];
+	$course_period_id = TeacherMcpArgInt( $args, 'course_period_id', true );
 
-	foreach ( TeacherMcpArgList( $args, 'entries' ) as $entry )
-	{
-		$clean = [
-			'studentId' => TeacherMcpArgInt( $entry, 'student_id', true ),
-			'codeId' => TeacherMcpArgInt( $entry, 'code_id', true ),
-		];
+	$date = TeacherMcpArgDate( $args, 'date' );
 
-		if ( isset( $entry['comment'] ) )
-		{
-			$clean['comment'] = (string) $entry['comment'];
-		}
+	list( $body, $summary ) = TeacherMcpAttendancePlan( $course_period_id, $date, $args );
 
-		$entries[] = $clean;
-	}
+	$full = isset( $args['return'] ) && $args['return'] === 'full';
 
-	return NextAttendanceSave( [
-		'coursePeriodId' => TeacherMcpArgInt( $args, 'course_period_id', true ),
-		'date' => TeacherMcpArgDate( $args, 'date' ),
-		'periodId' => TeacherMcpArgInt( $args, 'period_id' ),
-		'categoryId' => TeacherMcpArgInt( $args, 'category_id' ),
-		'entries' => $entries,
-	] );
+	$fresh = NextAttendanceSave( $body, $full );
+
+	return $full ? $fresh : [ 'course_period_id' => $course_period_id, 'date' => $date, 'taken' => true ] + $summary;
 }
 
 /**
@@ -651,9 +653,9 @@ function TeacherMcpToolTakeAttendance( $args )
  */
 function TeacherMcpToolEnterGrades( $args )
 {
-	$grades = [];
+	$grades = isset( $args['assignment_id'] ) ? TeacherMcpGradeEntries( [ $args ] ) : [];
 
-	foreach ( TeacherMcpArgList( $args, 'grades' ) as $entry )
+	foreach ( isset( $args['grades'] ) ? TeacherMcpArgList( $args, 'grades' ) : [] as $entry )
 	{
 		$clean = [
 			'studentId' => TeacherMcpArgInt( $entry, 'student_id', true ),
@@ -677,7 +679,7 @@ function TeacherMcpToolEnterGrades( $args )
 		'coursePeriodId' => TeacherMcpArgInt( $args, 'course_period_id', true ),
 		'markingPeriodId' => TeacherMcpArgInt( $args, 'marking_period_id' ),
 		'grades' => $grades,
-	] );
+	], false );
 
 	return [ 'saved' => count( $grades ) ];
 }

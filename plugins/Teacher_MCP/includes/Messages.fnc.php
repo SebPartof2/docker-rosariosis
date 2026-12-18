@@ -47,6 +47,7 @@ function TeacherMcpMessageTools()
 			'properties' => [
 				'thread_id' => $thread,
 				'mark_read' => [ 'type' => 'boolean', 'description' => 'Mark the conversation read for the teacher (default false).' ],
+				'since_message_id' => [ 'type' => 'integer', 'description' => 'Only the messages after this one (message_id from an earlier read): what is new.' ],
 			],
 			'required' => [ 'thread_id' ],
 			'callback' => 'TeacherMcpToolReadThread',
@@ -179,7 +180,23 @@ function TeacherMcpToolListMessages( $args )
  */
 function TeacherMcpToolReadThread( $args )
 {
-	return _teacherMcpThread( NextMsgThread( TeacherMcpArgInt( $args, 'thread_id', true ), ! empty( $args['mark_read'] ) ) );
+	$thread = _teacherMcpThread( NextMsgThread( TeacherMcpArgInt( $args, 'thread_id', true ), ! empty( $args['mark_read'] ) ) );
+
+	$since = TeacherMcpArgInt( $args, 'since_message_id' );
+
+	if ( $since )
+	{
+		$total = count( $thread['messages'] );
+
+		$thread['messages'] = array_values( array_filter( $thread['messages'], function( $m ) use ( $since )
+		{
+			return $m['message_id'] > $since;
+		} ) );
+
+		$thread['messages_before'] = $total - count( $thread['messages'] );
+	}
+
+	return $thread;
 }
 
 /**

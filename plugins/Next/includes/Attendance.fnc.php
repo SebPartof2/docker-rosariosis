@@ -146,11 +146,12 @@ function NextAttendance( $course_period_id, $date, $period_id = 0, $table = 0 )
  *
  * Body: { coursePeriodId, date, periodId, categoryId, entries: [ { studentId, codeId, comment } ] }
  *
- * @param array $body Request body.
+ * @param array $body  Request body.
+ * @param bool  $fresh Return the fresh payload (false: null, for batches).
  *
- * @return array Fresh attendance payload.
+ * @return array|null Fresh attendance payload.
  */
-function NextAttendanceSave( $body )
+function NextAttendanceSave( $body, $fresh = true )
 {
 	$course_period_id = (int) issetVal( $body['coursePeriodId'] );
 
@@ -223,7 +224,7 @@ function NextAttendanceSave( $body )
 
 	$current = _nextAttendanceCurrent( $date, $period_id, $ctx['table'] );
 
-	db_trans_start();
+	NextTransStart();
 
 	foreach ( $clean as $student_id => list( $code_id, $comment ) )
 	{
@@ -302,9 +303,9 @@ function NextAttendanceSave( $body )
 		do_action( 'Attendance/TakeAttendance.php|update_attendance' );
 	}
 
-	db_trans_commit();
+	NextTransCommit();
 
-	return NextAttendance( $course_period_id, $date, $period_id, $ctx['table'] );
+	return $fresh ? NextAttendance( $course_period_id, $date, $period_id, $ctx['table'] ) : null;
 }
 
 /**

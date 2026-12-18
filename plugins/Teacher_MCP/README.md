@@ -66,8 +66,8 @@ connector has more than one teacher, and optional when it has one.
 | `get_gradebook` | Categories, assignments, points and totals | |
 | `get_assignment` | One assignment | |
 | `get_final_grades` | Grade scale and posted final grades | |
-| `take_attendance` | Save attendance | Take attendance |
-| `enter_grades` | Points and comments | Enter grades |
+| `take_attendance` | Save attendance: `default_code_id` with `exceptions` by student ID, or one entry per student; short summary reply (`return: "full"` for the roster) | Take attendance |
+| `enter_grades` | Points and comments: `assignment_id` with `scores` by student ID, or one entry per student and assignment | Enter grades |
 | `save_assignment`, `delete_assignment` | Add, edit, delete assignments | Enter grades |
 | `save_category`, `delete_category`, `set_category_weighting` | Grade book categories and weighting | Enter grades |
 | `post_final_grades` | Post final grades in the posting window | Enter grades |
@@ -108,6 +108,11 @@ students enrolled and not dropped. Course and term IDs differ between years.
 | `get_intervention` | One intervention: student (Program, Position), Dorm, DA, Ohana, team, accommodations, log, this quarter's grades and their average | |
 | `add_intervention_note` | A note in the intervention's log, as the teacher; notes cannot be edited. Open interventions | |
 | `add_intervention_accommodation` | An accommodation, as the teacher, if they are its case manager or an intervenist. Open interventions | |
+| `get_day_status` | Every section of a date for all the connection's teachers: roster size, attendance taken, codes saved, absent, office codes, assignments due that day and graded, still to score | |
+| `save_sections` | Attendance and/or grades of up to 400 sections (each as its teacher) in one call, one transaction (all or nothing by default) | Take attendance and/or Enter grades |
+| `list_unread_all` | Unread conversations of all the connection's teachers | Messages |
+| `mark_messages_read` | Mark a conversation read for several teachers | Messages |
+| `list_intervention_updates` | Log notes and accommodations added since a time, in the interventions of all the connection's teachers; returns `server_time` for the next call | |
 | `list_departments` | Staff departments and sub-departments with members and leads this school year (Next > Departments); one person's with `staff_id`. Read only; the owner must be an administrator allowed in Users > User Info or Scheduling > Courses | |
 
 Course request tools take no `teacher_id`. They follow the classic program's
@@ -139,6 +144,31 @@ rules are therefore those of Next and the classic programs: the teacher's
 profile permissions, edit and posting windows, rosters, grade scales and hooks.
 Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 `$next_api_throw` is set).
+
+### Many sections and teachers in one call
+
+Each call is one PHP request that boots RosarioSIS and works on the database
+directly (no login, no web pages): booting is most of a small call's time, so a
+school day run section by section costs hundreds of calls. The tools of
+`includes/Bulk.fnc.php` cover many teachers in one call: `get_day_status`,
+`save_sections`, `list_unread_all`, `mark_messages_read` and
+`list_intervention_updates`. They act as each teacher in turn
+(`TeacherMcpSwitchTeacher()` clears RosarioSIS's per-user caches; programs are
+checked again for each teacher, as `AllowUse()` keeps its answers for the
+request). `save_sections` runs the Next saves in one transaction: they skip
+their own (`NextTransStart()`, `$next_api_batch_trans`); a failing section rolls
+everything back and is named in the error. `read_message_thread` takes
+`since_message_id` for new messages only.
+
+**Safe retries.** Write tools take an optional `request_id`. The first call with
+it is recorded (`teacher_mcp_requests`, kept 7 days); a retry with the same ID
+returns the first call's result instead of saving again, or says it is still
+running. A call that failed is forgotten, so the same ID can run again.
+
+**Calls at once.** At most `TEACHER_MCP_MAX_CONCURRENT` calls (environment
+variable, default 4) work in RosarioSIS at the same time; the others wait for a
+free slot (file locks in the temporary folder), up to 30 seconds, then get
+"busy, retry". A burst from Claude then queues instead of overloading the server.
 
 ## Security
 
@@ -179,6 +209,7 @@ Next errors come back to Claude as tool errors (`NextApiError`, thrown when
 - `includes/Messages.fnc.php`: internal message tools.
 - `includes/Interventions.fnc.php`: intervention tools (Next > Interventions).
 - `includes/StudentMessages.fnc.php`: student message account tools (admin connectors).
+- `includes/Bulk.fnc.php`: tools covering many sections and teachers in one call.
 - `install.sql`: tables (PostgreSQL).
 
 The older `MCP_Server` plugin is a separate read-only server that uses bearer

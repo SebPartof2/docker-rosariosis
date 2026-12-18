@@ -44,3 +44,17 @@ CREATE TABLE IF NOT EXISTS teacher_mcp_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS teacher_mcp_tokens_connector ON teacher_mcp_tokens (connector_id);
+
+/**
+ * Write calls with Claude's request_id (safe retries): the first call's result.
+ * STATUS: running, done. Kept 7 days.
+ */
+CREATE TABLE IF NOT EXISTS teacher_mcp_requests (
+    connector_id integer NOT NULL REFERENCES teacher_mcp_connectors(id) ON DELETE CASCADE,
+    request_id varchar(100) NOT NULL,
+    tool varchar(64) NOT NULL,
+    status varchar(10) NOT NULL,
+    result text,
+    created_at timestamp DEFAULT current_timestamp,
+    PRIMARY KEY (connector_id, request_id)
+);
